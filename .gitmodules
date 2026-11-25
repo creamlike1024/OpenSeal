@@ -1,0 +1,3 @@
+[submodule "third_party/go-ccid"]
+	path = third_party/go-ccid
+	url = https://github.com/creamlike1024/go-ccid

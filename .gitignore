@@ -1,0 +1,17 @@
+# 文档（本地，不入库）
+/docs/
+
+# macOS
+.DS_Store
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+
+# gomobile 产物
+*.aar
+*-sources.jar
