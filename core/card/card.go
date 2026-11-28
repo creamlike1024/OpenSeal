@@ -184,11 +184,11 @@ func (c *Card) ReadInfo(ctx context.Context) (*Info, error) {
 	return in, nil
 }
 
-// PINRetries asks the card how many tries are left for PW1 in the given
-// mode without spending one: 0x81 for signing, 0x82 for the rest. It
-// returns -1 when the PIN is already verified.
-func (c *Card) PINRetries(ctx context.Context, mode byte) (int, error) {
-	_, err := c.command(ctx, insVerify, 0x00, mode, nil)
+// PINRetries asks the card how many tries are left for a password
+// reference (PW1Sign, PW1Other or PW3) without spending one. It returns
+// -1 when the password is already verified.
+func (c *Card) PINRetries(ctx context.Context, ref byte) (int, error) {
+	_, err := c.command(ctx, insVerify, 0x00, ref, nil)
 	if err == nil {
 		return -1, nil
 	}
@@ -201,7 +201,19 @@ func (c *Card) PINRetries(ctx context.Context, mode byte) (int, error) {
 	if perr != nil || len(ps) < 7 {
 		return 0, err
 	}
+	if ref == PW3 {
+		return int(ps[6]), nil
+	}
 	return int(ps[4]), nil
+}
+
+// ResetCodeRetries returns the tries left for the reset code (0: none set).
+func (c *Card) ResetCodeRetries(ctx context.Context) (int, error) {
+	ps, err := c.getData(ctx, 0x00C4)
+	if err != nil || len(ps) < 7 {
+		return 0, err
+	}
+	return int(ps[5]), nil
 }
 
 // VerifyPIN presents PW1: mode 0x81 allows signing, 0x82 decryption and
@@ -209,6 +221,9 @@ func (c *Card) PINRetries(ctx context.Context, mode byte) (int, error) {
 func (c *Card) VerifyPIN(ctx context.Context, mode byte, pin string) error {
 	if pin == "" {
 		return ErrWrongPIN
+	}
+	if err := c.checkKDF(ctx); err != nil {
+		return err
 	}
 	_, err := c.command(ctx, insVerify, 0x00, mode, []byte(pin))
 	return err

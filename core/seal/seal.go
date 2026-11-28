@@ -281,6 +281,36 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return readCard(e, r.Card)
+	case "card.changePin":
+		var r pinChangeReq
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return changePIN(e, r)
+	case "card.unblockPin":
+		var r unblockReq
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return unblockPIN(e, r)
+	case "card.reset":
+		var r resetReq
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return resetCard(e, r)
+	case "card.generate":
+		var r cardGenReq
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return generateOnCard(e, r)
+	case "card.moveKey":
+		var r moveReq
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return moveToCard(e, r)
 	case "inspect":
 		var r ioReq
 		if err := decode(req, &r); err != nil {

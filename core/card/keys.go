@@ -117,6 +117,9 @@ type Signer struct {
 	Card *Card
 	Ctx  context.Context
 	Pub  crypto.PublicKey
+	// PIN, when set, is verified before each signature, for cards whose
+	// PIN is good for one signature only.
+	PIN string
 }
 
 func (s *Signer) Public() crypto.PublicKey { return s.Pub }
@@ -124,6 +127,11 @@ func (s *Signer) Public() crypto.PublicKey { return s.Pub }
 // Sign follows the crypto.Signer conventions: ECDSA signatures are ASN.1,
 // RSA ones PKCS #1 v1.5, Ed25519 signs digest as the message.
 func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	if s.PIN != "" {
+		if err := s.Card.VerifyPIN(s.Ctx, PW1Sign, s.PIN); err != nil {
+			return nil, err
+		}
+	}
 	switch pub := s.Pub.(type) {
 	case ed25519.PublicKey:
 		sig, err := s.Card.signRaw(s.Ctx, digest)

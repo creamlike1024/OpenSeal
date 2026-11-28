@@ -180,3 +180,12 @@ func (e *Engine) cardKey(fpr string, ck *CardKeys) (*crypto.Key, error) {
 	}
 	return cp, nil
 }
+
+// ForgetCard drops what the engine remembers about a card, after a reset.
+func (e *Engine) ForgetCard(serial string) error {
+	e.cards.mu.Lock()
+	defer e.cards.mu.Unlock()
+	delete(e.cards.all, serial)
+	e.cards.index()
+	return e.cards.save()
+}

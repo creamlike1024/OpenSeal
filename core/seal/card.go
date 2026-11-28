@@ -15,8 +15,10 @@ import (
 // cardReq names a card for one call: the file descriptor of an open USB
 // device (Android's UsbDeviceConnection), and the PIN when the call needs one.
 type cardReq struct {
-	Fd  *int   `json:"fd"`
-	PIN string `json:"pin"`
+	Fd *int `json:"fd"`
+	// Channel is a registered APDUChannel (NFC) instead of a USB device.
+	Channel *int64 `json:"channel"`
+	PIN     string `json:"pin"`
 	// Serial, when set, is the card the key lives on: another card is
 	// refused before its PIN is tried.
 	Serial string `json:"serial"`
@@ -47,15 +49,25 @@ type session struct {
 // openSession connects to the card, reads it, remembers which keys it
 // holds and, for mode 0x81 (sign) or 0x82 (decrypt), presents the PIN.
 func openSession(ctx context.Context, e *engine.Engine, r *cardReq, mode byte) (*session, error) {
-	if r == nil || r.Fd == nil {
+	if r == nil || r.Fd == nil && r.Channel == nil {
 		return nil, errNoCardFd
 	}
-	if openTransport == nil {
-		return nil, errNoTransport
-	}
-	t, closeT, err := openTransport(ctx, *r.Fd)
-	if err != nil {
-		return nil, err
+	var t card.Transport
+	var closeT func()
+	var err error
+	if r.Channel != nil {
+		ch := channelByID(*r.Channel)
+		if ch == nil {
+			return nil, &engine.Error{Code: "card_removed", Msg: "the card connection is gone"}
+		}
+		t, closeT = channelTransport{ch}, func() {}
+	} else {
+		if openTransport == nil {
+			return nil, errNoTransport
+		}
+		if t, closeT, err = openTransport(ctx, *r.Fd); err != nil {
+			return nil, err
+		}
 	}
 	s := &session{close: closeT}
 	fail := func(err error) (*session, error) {
@@ -158,6 +170,8 @@ func cardError(err error) error {
 		return &engine.Error{Code: "wrong_pin", Msg: "wrong PIN"}
 	case errors.Is(err, card.ErrSecurityStatus):
 		return &engine.Error{Code: "pin_required", Msg: "the card needs the PIN"}
+	case errors.Is(err, card.ErrKDF):
+		return &engine.Error{Code: "kdf_unsupported", Msg: "this card hashes PINs (KDF); not supported yet"}
 	case errors.Is(err, card.ErrNoOpenPGPApplet):
 		return &engine.Error{Code: "no_openpgp", Msg: "this card has no OpenPGP application"}
 	}
