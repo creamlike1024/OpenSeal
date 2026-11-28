@@ -30,6 +30,8 @@ type Recipient struct {
 	UserID      string `json:"userId,omitempty"`
 	HasSecret   bool   `json:"hasSecret"`
 	Protected   bool   `json:"protected"`
+	OnCard      bool   `json:"onCard"` // this subkey's secret is on a card
+	CardSerial  string `json:"cardSerial,omitempty"`
 }
 
 // Inspection says what kind of OpenPGP data an input is.
@@ -146,11 +148,19 @@ func (e *Engine) recipient(p *packet.EncryptedKey) Recipient {
 		k = e.findByFingerprint(p.KeyFingerprint)
 	}
 	if k != nil {
-		info := Describe(k)
+		info := e.describe(k)
 		r.Fingerprint = info.Fingerprint
 		r.UserID = info.PrimaryUserID()
 		r.HasSecret = info.HasSecret
 		r.Protected = info.Protected
+		for _, s := range info.Subkeys {
+			if s.KeyID == r.KeyID || (len(p.KeyFingerprint) > 0 && s.Fingerprint == fingerprintHex(p.KeyFingerprint)) {
+				r.OnCard, r.CardSerial = s.OnCard, s.CardSerial
+				if s.OnCard && !s.HasSecret {
+					r.HasSecret = false
+				}
+			}
+		}
 	}
 	return r
 }
@@ -194,6 +204,8 @@ type EncryptOptions struct {
 	Signer           string   `json:"signer"` // fingerprint; empty: don't sign
 	SignerPassphrase string   `json:"signerPassphrase"`
 	Armor            bool     `json:"armor"`
+	// SignerCard, when set, signs with the card instead of a local secret.
+	SignerCard *CardKeys `json:"-"`
 }
 
 // Encrypt encrypts in to out.
@@ -231,7 +243,7 @@ func (e *Engine) Encrypt(in io.Reader, out io.Writer, o EncryptOptions) error {
 		b = b.Password([]byte(o.Password))
 	}
 	if o.Signer != "" {
-		sk, err := e.unlock(o.Signer, o.SignerPassphrase)
+		sk, err := e.secretKey(o.Signer, o.SignerPassphrase, o.SignerCard)
 		if err != nil {
 			return err
 		}
@@ -300,7 +312,7 @@ func (e *Engine) sigResult(vr *crypto.VerifyResult) *SigResult {
 		e.mu.RUnlock()
 	}
 	if k != nil {
-		info := Describe(k)
+		info := e.describe(k)
 		r.Fingerprint = info.Fingerprint
 		r.UserID = info.PrimaryUserID()
 	}
@@ -312,6 +324,8 @@ type DecryptOptions struct {
 	Key        string `json:"key"` // fingerprint of the key to use; empty: every unprotected secret key
 	Passphrase string `json:"passphrase"`
 	Password   string `json:"password"` // for symmetrically encrypted messages
+	// Card, when set, decrypts with the card holding Key's decryption subkey.
+	Card *CardKeys `json:"-"`
 }
 
 // DecryptResult reports a decryption.
@@ -330,7 +344,7 @@ func (e *Engine) Decrypt(in io.Reader, out io.Writer, o DecryptOptions) (*Decryp
 		}
 	}()
 	if o.Key != "" {
-		k, err := e.unlock(o.Key, o.Passphrase)
+		k, err := e.secretKey(o.Key, o.Passphrase, o.Card)
 		if err != nil {
 			return nil, err
 		}
@@ -416,11 +430,13 @@ type SignOptions struct {
 	// Mode: detached (default), inline, cleartext.
 	Mode  string `json:"mode"`
 	Armor bool   `json:"armor"`
+	// Card, when set, signs with the card instead of a local secret.
+	Card *CardKeys `json:"-"`
 }
 
 // Sign signs in and writes the signature (or signed message) to out.
 func (e *Engine) Sign(in io.Reader, out io.Writer, o SignOptions) error {
-	sk, err := e.unlock(o.Signer, o.Passphrase)
+	sk, err := e.secretKey(o.Signer, o.Passphrase, o.Card)
 	if err != nil {
 		return err
 	}
@@ -548,4 +564,13 @@ func (e *Engine) verificationRing() *crypto.KeyRing {
 		_ = ring.AddKey(e.placeholder)
 	}
 	return ring
+}
+
+// secretKey returns a key ready for secret operations: unlocked locally,
+// or bound to a card. The caller clears it.
+func (e *Engine) secretKey(fpr, passphrase string, card *CardKeys) (*crypto.Key, error) {
+	if card != nil {
+		return e.cardKey(fpr, card)
+	}
+	return e.unlock(fpr, passphrase)
 }

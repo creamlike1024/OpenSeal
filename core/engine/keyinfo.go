@@ -36,6 +36,7 @@ type SubkeyInfo struct {
 	Expired     bool   `json:"expired"`
 	HasSecret   bool   `json:"hasSecret"`
 	OnCard      bool   `json:"onCard"` // secret part is a stub (e.g. moved to a smart card)
+	CardSerial  string `json:"cardSerial,omitempty"`
 }
 
 // KeyInfo describes a key (certificate) in the store.
@@ -50,6 +51,8 @@ type KeyInfo struct {
 	Expired     bool         `json:"expired"`
 	HasSecret   bool         `json:"hasSecret"`
 	Protected   bool         `json:"protected"` // secret key is passphrase-protected
+	OnCard      bool         `json:"onCard"`    // some secret part lives on a smart card
+	CardSerial  string       `json:"cardSerial,omitempty"`
 	CanSign     bool         `json:"canSign"`
 	CanEncrypt  bool         `json:"canEncrypt"`
 	UserIDs     []UserID     `json:"userIds"`

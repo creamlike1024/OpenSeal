@@ -52,6 +52,7 @@ type envelope struct {
 type errPayload struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	Retries *int   `json:"retries,omitempty"`
 }
 
 // Call runs one method. It never returns an error itself: failures are in
@@ -61,11 +62,12 @@ func Call(method string, req []byte) []byte {
 	var env envelope
 	if err != nil {
 		code := "internal"
+		var retries *int
 		var ee *engine.Error
 		if errors.As(err, &ee) {
-			code = ee.Code
+			code, retries = ee.Code, ee.Retries
 		}
-		env.Error = &errPayload{Code: code, Message: err.Error()}
+		env.Error = &errPayload{Code: code, Message: err.Error(), Retries: retries}
 	} else {
 		env.OK = true
 		env.Result = res
@@ -164,6 +166,8 @@ type ioReq struct {
 	Signature *source `json:"signature"`
 	// Discard drops the output instead of returning it as text.
 	Discard bool `json:"discard"`
+	// Card holds the secret key when set (with its PIN).
+	Card *cardReq `json:"card"`
 }
 
 type textResult struct {
@@ -269,6 +273,14 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return nil, e.ChangePassphrase(r.Fingerprint, r.Old, r.New)
+	case "card.read":
+		var r struct {
+			Card *cardReq `json:"card"`
+		}
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return readCard(e, r.Card)
 	case "inspect":
 		var r ioReq
 		if err := decode(req, &r); err != nil {
@@ -289,7 +301,10 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return withIO(r.ioReq, func(in io.Reader, out io.Writer) (any, error) {
-			return nil, e.Encrypt(in, out, r.EncryptOptions)
+			return withCard(e, r.ioReq.Card, 0x81, func(ck *engine.CardKeys) (any, error) {
+				r.EncryptOptions.SignerCard = ck
+				return nil, e.Encrypt(in, out, r.EncryptOptions)
+			})
 		})
 	case "decrypt":
 		var r struct {
@@ -300,7 +315,10 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return withIO(r.ioReq, func(in io.Reader, out io.Writer) (any, error) {
-			return e.Decrypt(in, out, r.DecryptOptions)
+			return withCard(e, r.ioReq.Card, 0x82, func(ck *engine.CardKeys) (any, error) {
+				r.DecryptOptions.Card = ck
+				return e.Decrypt(in, out, r.DecryptOptions)
+			})
 		})
 	case "sign":
 		var r struct {
@@ -311,7 +329,10 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return withIO(r.ioReq, func(in io.Reader, out io.Writer) (any, error) {
-			return nil, e.Sign(in, out, r.SignOptions)
+			return withCard(e, r.ioReq.Card, 0x81, func(ck *engine.CardKeys) (any, error) {
+				r.SignOptions.Card = ck
+				return nil, e.Sign(in, out, r.SignOptions)
+			})
 		})
 	case "verify":
 		// Detached: signature + input (the data). Inline/cleartext: input only;

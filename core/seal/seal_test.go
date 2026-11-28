@@ -6,12 +6,27 @@ import (
 	"testing"
 )
 
+// TestMain opens one store for the package: Init is once per process.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "sealtest")
+	if err != nil {
+		panic(err)
+	}
+	if err := Init(dir); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
 type env struct {
 	OK     bool            `json:"ok"`
 	Result json.RawMessage `json:"result"`
 	Error  *struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
+		Retries *int   `json:"retries"`
 	} `json:"error"`
 }
 
@@ -29,9 +44,6 @@ func call(t *testing.T, method string, req any) json.RawMessage {
 }
 
 func TestFacade(t *testing.T) {
-	if err := Init(t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
 	var k struct{ Fingerprint string }
 	json.Unmarshal(call(t, "keys.generate", map[string]any{"name": "A", "email": "a@x", "passphrase": "pw"}), &k)
 

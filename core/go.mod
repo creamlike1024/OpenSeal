@@ -7,6 +7,7 @@ replace github.com/creamlike1024/go-ccid => ../third_party/go-ccid
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/ProtonMail/gopenpgp/v3 v3.5.2
+	github.com/creamlike1024/go-ccid v0.0.0-00010101000000-000000000000
 	golang.org/x/mobile v0.0.0-20261117202452-47699113848a
 )
 

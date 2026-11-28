@@ -32,6 +32,8 @@ var (
 type Error struct {
 	Code string
 	Msg  string
+	// Retries is the PIN tries left, for wrong_pin; -1 when unknown.
+	Retries *int
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -49,6 +51,8 @@ type Engine struct {
 
 	placeholderOnce sync.Once
 	placeholder     *crypto.Key
+
+	cards cardState
 }
 
 // Open loads (or creates) a key store in dir.
@@ -58,6 +62,7 @@ func Open(dir string) (*Engine, error) {
 		return nil, err
 	}
 	e := &Engine{dir: kd, keys: map[string]*crypto.Key{}, pgp: crypto.PGPWithProfile(profile.Default())}
+	e.cards.load(cardsPath(kd))
 	ents, err := os.ReadDir(kd)
 	if err != nil {
 		return nil, err
@@ -98,7 +103,7 @@ func (e *Engine) List() []KeyInfo {
 	defer e.mu.RUnlock()
 	out := make([]KeyInfo, 0, len(e.keys))
 	for _, k := range e.keys {
-		out = append(out, Describe(k))
+		out = append(out, e.describe(k))
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].HasSecret != out[j].HasSecret {
@@ -133,7 +138,7 @@ func (e *Engine) Get(fpr string) (KeyInfo, error) {
 	if err != nil {
 		return KeyInfo{}, err
 	}
-	return Describe(k), nil
+	return e.describe(k), nil
 }
 
 // findByKeyID returns the key holding a primary key or subkey of that 64-bit ID.
@@ -210,7 +215,7 @@ func (e *Engine) Generate(r GenerateRequest) (KeyInfo, error) {
 		return KeyInfo{}, err
 	}
 	e.keys[fingerprintHex(k.GetEntity().PrimaryKey.Fingerprint)] = k
-	return Describe(k), nil
+	return e.describe(k), nil
 }
 
 // ImportResult reports one imported key.
@@ -293,13 +298,13 @@ func (e *Engine) Import(data []byte) ([]ImportResult, error) {
 				status = "secret_added"
 			case !k.IsPrivate() && old.IsPrivate():
 				// Keep our secret key; a public update is not merged yet.
-				res = append(res, ImportResult{Key: Describe(old), Status: "unchanged"})
+				res = append(res, ImportResult{Key: e.describe(old), Status: "unchanged"})
 				continue
 			default:
 				ob, _ := old.Serialize()
 				nb, _ := k.Serialize()
 				if bytes.Equal(ob, nb) {
-					res = append(res, ImportResult{Key: Describe(old), Status: "unchanged"})
+					res = append(res, ImportResult{Key: e.describe(old), Status: "unchanged"})
 					continue
 				}
 				status = "updated"
@@ -309,7 +314,7 @@ func (e *Engine) Import(data []byte) ([]ImportResult, error) {
 			return res, err
 		}
 		e.keys[fpr] = k
-		res = append(res, ImportResult{Key: Describe(k), Status: status})
+		res = append(res, ImportResult{Key: e.describe(k), Status: status})
 	}
 	if len(res) == 0 {
 		return nil, ErrNoKeysFound
@@ -451,3 +456,6 @@ func publicOf(k *crypto.Key) (*crypto.Key, error) {
 	}
 	return k.ToPublic()
 }
+
+// ParseEntities reads every key in armored or binary data.
+func ParseEntities(data []byte) ([]*openpgp.Entity, error) { return parseKeys(data) }
