@@ -206,8 +206,12 @@ func dispatch(method string, req []byte) (any, error) {
 	mu.Lock()
 	e := eng
 	mu.Unlock()
-	if method == "version" {
+	switch method {
+	case "version":
 		return Version, nil
+	case "card.cancel":
+		CancelCard()
+		return nil, nil
 	}
 	if e == nil {
 		return nil, errors.New("seal: Init not called")

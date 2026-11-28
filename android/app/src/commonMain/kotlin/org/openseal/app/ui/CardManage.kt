@@ -45,7 +45,7 @@ const val DEFAULT_PIN_HINT = "新卡的默认 PIN 是 123456，管理员 PIN 是
 /** Errors that leave a card dialog open for another try. */
 private val retryable = setOf(
     "wrong_pin", "wrong_admin_pin", "wrong_reset_code", "pin_too_short", "bad_passphrase",
-    "no_card", "usb_denied", "card_removed", "card_busy", "card_timeout", "nfc_disabled", "nfc_lost", "nfc_cancelled",
+    "no_card", "usb_denied", "card_removed", "card_busy", "card_timeout", "nfc_disabled", "nfc_lost", "nfc_cancelled", "cancelled",
 )
 
 /**
@@ -104,7 +104,9 @@ fun CardOpDialog(
                 },
             ) { Text(if (busy) "处理中…" else confirm, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = { if (busy) scope.launch { runCatching { app.client.cancelCard() } } else onDismiss() }) { Text("取消") }
+        },
     )
 }
 

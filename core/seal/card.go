@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/creamlike1024/openseal/core/card"
@@ -117,7 +118,7 @@ func withCard(e *engine.Engine, r *cardReq, mode byte, fn func(*engine.CardKeys)
 	}
 	cardMu.Lock()
 	defer cardMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), cardTimeout)
+	ctx, cancel := cardContext(cardTimeout)
 	defer cancel()
 	s, err := openSession(ctx, e, r, mode)
 	if err != nil {
@@ -136,7 +137,7 @@ type cardReadResult struct {
 func readCard(e *engine.Engine, r *cardReq) (any, error) {
 	cardMu.Lock()
 	defer cardMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), cardTimeout)
+	ctx, cancel := cardContext(cardTimeout)
 	defer cancel()
 	s, err := openSession(ctx, e, r, 0)
 	if err != nil {
@@ -162,6 +163,8 @@ func cardError(err error) error {
 		return te
 	}
 	switch {
+	case errors.Is(err, context.Canceled):
+		return &engine.Error{Code: "cancelled", Msg: "cancelled"}
 	case errors.Is(err, context.DeadlineExceeded):
 		return &engine.Error{Code: "card_timeout", Msg: "the card did not answer in time (touch the key if it blinks)"}
 	case errors.Is(err, card.ErrPINBlocked):
@@ -181,3 +184,39 @@ func cardError(err error) error {
 	}
 	return &engine.Error{Code: "card_error", Msg: fmt.Sprintf("card: %v", err)}
 }
+
+var (
+	cancelMu   sync.Mutex
+	cancelCard context.CancelFunc
+)
+
+// cardContext bounds a card session and makes it the one CancelCard stops.
+func cardContext(timeout time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	cancelMu.Lock()
+	cancelCard = cancel
+	cancelMu.Unlock()
+	return ctx, func() {
+		cancelMu.Lock()
+		cancelCard = nil
+		cancelMu.Unlock()
+		cancel()
+	}
+}
+
+// CancelCard stops the card operation under way, if any: the call
+// returns the error "cancelled" and the reader is sent an ABORT.
+func CancelCard() {
+	cancelMu.Lock()
+	defer cancelMu.Unlock()
+	if cancelCard != nil {
+		cancelCard()
+	}
+}
+
+// tracing has USB card sessions log every CCID message, secrets redacted,
+// in the ccid-probe text form after "ccidtrace "; for debug builds.
+var tracing atomic.Bool
+
+// SetTrace turns the CCID trace on or off.
+func SetTrace(on bool) { tracing.Store(on) }

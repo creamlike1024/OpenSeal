@@ -16,7 +16,7 @@ const genTimeout = 10 * time.Minute
 func manage(e *engine.Engine, r *cardReq, timeout time.Duration, fn func(ctx context.Context, s *session) (any, error)) (any, error) {
 	cardMu.Lock()
 	defer cardMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := cardContext(timeout)
 	defer cancel()
 	s, err := openSession(ctx, e, r, 0)
 	if err != nil {

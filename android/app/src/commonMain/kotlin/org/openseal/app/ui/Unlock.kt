@@ -103,7 +103,7 @@ fun UnlockHost(unlocker: Unlocker) {
                         lastTry = n in 0..1
                     }
                     "no_card", "usb_denied", "wrong_card", "card_removed", "card_busy", "card_timeout", "no_openpgp", "no_ccid",
-                    "nfc_disabled", "nfc_lost", "nfc_cancelled", "kdf_unsupported" ->
+                    "nfc_disabled", "nfc_lost", "nfc_cancelled", "kdf_unsupported", "cancelled" ->
                         error = errorText(e)
                     else -> { unlocker.request = null; app.toast(errorText(e)) }
                 }
@@ -159,6 +159,12 @@ fun UnlockHost(unlocker: Unlocker) {
                 Text(if (busy) "处理中…" else "确定")
             }
         },
-        dismissButton = { TextButton(onClick = { unlocker.request = null }, enabled = !busy) { Text("取消") } },
+        dismissButton = {
+            // While the card works (or waits for a touch), cancel stops it.
+            TextButton(
+                onClick = { if (busy) scope.launch { runCatching { app.client.cancelCard() } } else unlocker.request = null },
+                enabled = !busy || card,
+            ) { Text("取消") }
+        },
     )
 }

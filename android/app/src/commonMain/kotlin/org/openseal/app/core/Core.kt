@@ -364,6 +364,11 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
             }
         }
 
+    /** Stops the card operation under way; it fails with "cancelled". */
+    suspend fun cancelCard() {
+        raw("card.cancel", JsonObject(emptyMap()))
+    }
+
     suspend fun readCard(): CardRead = cards.withCard { h ->
         call("card.read", CardRead.serializer()) { putJsonObject("card") { handle(h) } }
     }

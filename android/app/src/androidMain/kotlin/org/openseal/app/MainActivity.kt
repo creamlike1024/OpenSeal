@@ -20,6 +20,8 @@ class OpenSealApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Seal.init(filesDir.absolutePath)
+        // Debug builds log every CCID message to logcat (tag GoLog), secrets redacted.
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) Seal.setTrace(true)
     }
 }
 

@@ -133,6 +133,7 @@ fun errorText(t: Throwable): String = when (t) {
         "nfc_disabled" -> "NFC 已关闭，请在系统设置中打开，或通过 USB 连接智能卡"
         "nfc_lost" -> "卡片离开了感应区，请贴紧后重试"
         "nfc_cancelled" -> "已取消"
+        "cancelled" -> "已取消。如果智能卡还在闪烁，它会在约 15 秒后自行停止；这期间触摸它不会产生任何被使用的签名"
         "wrong_admin_pin" -> t.retries?.takeIf { it >= 0 }?.let { "管理员 PIN 错误，还剩 $it 次机会" } ?: "管理员 PIN 错误"
         "wrong_reset_code" -> t.retries?.takeIf { it >= 0 }?.let { "重置码错误，还剩 $it 次机会" } ?: "重置码错误"
         "pin_too_short" -> "新 PIN 太短：PIN 至少 6 位，管理员 PIN 至少 8 位"
