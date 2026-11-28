@@ -93,8 +93,8 @@ fun KeysScreen(nav: NavController) {
                 k.userIds.any { it.raw.lowercase().contains(q) }
         }
     }
-    val mine = filtered.filter { it.hasSecret }
-    val others = filtered.filter { !it.hasSecret }
+    val mine = filtered.filter { it.isOwn }
+    val others = filtered.filter { !it.isOwn }
 
     ScreenScaffold(
         "密钥",
@@ -334,7 +334,11 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
             InfoRow("创建于", app.platform.formatDate(key.created))
             InfoRow("有效期至", if (key.expires == 0L) "永不过期" else app.platform.formatDate(key.expires))
             InfoRow("格式", "OpenPGP v${key.version}")
-            if (key.hasSecret) InfoRow("私钥保护", if (key.subkeys.any { it.onCard }) "在智能卡上" else if (key.isProtected) "有密码" else "无密码（不安全）")
+            if (key.isOwn) InfoRow(
+                "私钥保护",
+                if (key.onCard) "在智能卡上" + (key.cardSerial?.let { "（序列号 $it）" } ?: "")
+                else if (key.isProtected) "有密码" else "无密码（不安全）",
+            )
 
             if (key.userIds.isNotEmpty()) {
                 SectionTitle("用户 ID")

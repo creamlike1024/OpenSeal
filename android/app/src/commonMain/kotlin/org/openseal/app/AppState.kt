@@ -54,6 +54,15 @@ class AppState(
     /** Recipients to preselect on the next encryption ("encrypt to this key"). */
     var pendingRecipients: List<String>? = null
 
+    /** Whether a smart card reader or token is plugged in (set by the platform). */
+    var cardAttached by mutableStateOf(false)
+
+    /** Bumped when a card is plugged in, so screens can re-read it. */
+    var cardEvents by mutableStateOf(0)
+
+    /** Bumped when the app was opened by plugging in a card: show the card tab. */
+    var openCards by mutableStateOf(0)
+
     var incoming by mutableStateOf<Incoming?>(null)
     private var incomingSeq = 0L
 
@@ -76,7 +85,7 @@ class AppState(
         scope.launch { snackbar.showSnackbar(msg) }
     }
 
-    fun myKeys(): List<KeyInfo> = keys.value.filter { it.hasSecret }
+    fun myKeys(): List<KeyInfo> = keys.value.filter { it.isOwn }
     fun key(fpr: String?): KeyInfo? = fpr?.let { f -> keys.value.firstOrNull { it.fingerprint == f } }
 }
 
@@ -94,6 +103,20 @@ fun errorText(t: Throwable): String = when (t) {
         "corrupt" -> "数据已损坏或被篡改，已丢弃输出"
         "too_large" -> "内容太大，无法用此方式处理"
         "invalid_input" -> "无法识别的输入：${t.message}"
+        "no_card" -> "未检测到智能卡，请插入后再试"
+        "usb_denied" -> "没有获得访问 USB 设备的权限"
+        "wrong_pin" -> t.retries?.takeIf { it >= 0 }?.let { "PIN 错误，还剩 $it 次机会" } ?: "PIN 错误"
+        "pin_blocked" -> "PIN 已锁定，需要用重置码或管理员 PIN 解锁"
+        "pin_required" -> "智能卡需要 PIN"
+        "wrong_card" -> "插入的不是这个密钥所在的智能卡"
+        "not_on_card" -> "这张智能卡上没有该密钥"
+        "card_removed" -> "智能卡被拔出了"
+        "card_busy" -> "智能卡正被其他应用使用"
+        "card_timeout" -> "智能卡没有响应。如果它在闪烁，请触摸它"
+        "no_openpgp" -> "这张卡上没有 OpenPGP 应用"
+        "no_ccid" -> "这个 USB 设备不是智能卡读卡器"
+        "card_unsupported" -> "此平台不支持智能卡"
+        "card_error" -> "智能卡出错：${t.message}"
         else -> t.message ?: "未知错误"
     }
     else -> t.message ?: t.toString()

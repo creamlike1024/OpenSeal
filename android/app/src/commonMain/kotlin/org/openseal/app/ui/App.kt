@@ -107,6 +107,7 @@ fun App(app: AppState) {
 
             LaunchedEffect(Unit) { app.refreshKeys() }
             LaunchedEffect(app.incoming) { app.incoming?.let { router.route(it.input) } }
+            LaunchedEffect(app.openCards) { if (app.openCards > 0) nav.goTab(CardRoute) }
 
             Scaffold(
                 contentWindowInsets = WindowInsets(0),
@@ -264,7 +265,7 @@ private fun ToolsScreen(nav: NavController, router: InputRouter) {
                 ActionTile("验证", "检查签名", AppIcons.Verified, Modifier.weight(1f)) { nav.navigate(VerifyRoute) }
             }
 
-            if (app.keysLoaded && keys.none { it.hasSecret }) {
+            if (app.keysLoaded && keys.none { it.isOwn }) {
                 SectionTitle("开始使用")
                 Card(Modifier.fillMaxWidth()) {
                     ListItem(

@@ -2,6 +2,7 @@ package org.openseal.app
 
 import android.app.Application
 import android.content.Intent
+import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,13 +28,18 @@ private val goBridge = CoreBridge { method, request -> String(Seal.call(method, 
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
+    private lateinit var cards: AndroidCards
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val files = AndroidFiles(this)
         val platform = AndroidPlatform(this, files)
-        state = AppState(SealClient(goBridge, files), platform, lifecycleScope)
+        cards = AndroidCards(this) { attached ->
+            if (::state.isInitialized) state.cardAttached = attached
+        }
+        state = AppState(SealClient(goBridge, files, cards), platform, lifecycleScope)
+        cards.refresh()
         if (savedInstanceState == null) handle(intent)
         setContent { App(state) }
     }
@@ -47,6 +53,11 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         val files = (state.platform as AndroidPlatform).files
         when (intent.action) {
+            UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                cards.refresh()
+                state.cardEvents++
+                state.openCards++
+            }
             Intent.ACTION_VIEW -> intent.data?.let { state.receive(Input.File(files.describe(it))) }
             Intent.ACTION_SEND -> {
                 val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)

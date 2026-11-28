@@ -47,6 +47,7 @@ data class SubkeyInfo(
     val expired: Boolean = false,
     val hasSecret: Boolean = false,
     val onCard: Boolean = false,
+    val cardSerial: String? = null,
 )
 
 @Serializable
@@ -61,6 +62,8 @@ data class KeyInfo(
     val expired: Boolean = false,
     val hasSecret: Boolean = false,
     @SerialName("protected") val isProtected: Boolean = false,
+    val onCard: Boolean = false,
+    val cardSerial: String? = null,
     val canSign: Boolean = false,
     val canEncrypt: Boolean = false,
     val userIds: List<UserId> = emptyList(),
@@ -72,6 +75,65 @@ data class KeyInfo(
     val email: String get() = primaryUid?.email.orEmpty()
     val usable: Boolean get() = !revoked && !expired
     val shortId: String get() = keyId.takeLast(8)
+
+    /** The user's own key: a secret here or on a smart card. */
+    val isOwn: Boolean get() = hasSecret || onCard
+
+    /** Whether signing (or decrypting) with this key goes to a smart card. */
+    fun usesCard(sign: Boolean): Boolean = subkeys.any {
+        it.onCard && !it.hasSecret && !it.revoked && !it.expired && (if (sign) it.canSign else it.canEncrypt)
+    }
+
+    /** How this key must be unlocked for an operation, before any input. */
+    fun unlockKind(sign: Boolean): UnlockKind = when {
+        usesCard(sign) -> UnlockKind.CARD
+        isProtected -> UnlockKind.PASSPHRASE
+        else -> UnlockKind.NONE
+    }
+}
+
+enum class UnlockKind { NONE, PASSPHRASE, CARD }
+
+/** How a secret key is unlocked for one operation. */
+sealed interface Unlock {
+    data object None : Unlock
+    data class Passphrase(val value: String) : Unlock
+    /** A smart card's PIN; [serial] is the card the key lives on. */
+    data class Card(val pin: String, val serial: String?) : Unlock
+}
+
+@Serializable
+data class CardKeySlot(
+    val slot: String,
+    val present: Boolean = false,
+    val algorithm: String = "",
+    val fingerprint: String? = null,
+    val created: Long = 0,
+    val origin: String? = null,
+    val touch: String? = null,
+)
+
+@Serializable
+data class CardInfo(
+    val aid: String,
+    val version: String = "",
+    val manufacturer: String = "",
+    val serial: String = "",
+    val cardholder: String? = null,
+    val url: String? = null,
+    val signatureCounter: Int = 0,
+    val pinRetries: Int = 0,
+    val resetRetries: Int = 0,
+    val adminRetries: Int = 0,
+    val keys: List<CardKeySlot> = emptyList(),
+)
+
+@Serializable
+data class CardRead(val card: CardInfo, val keys: List<KeyInfo> = emptyList())
+
+/** Opens the attached smart card for one call; the fd stays the platform's. */
+interface CardAccess {
+    suspend fun <T> withCard(block: suspend (fd: Int) -> T): T
 }
 
 @Serializable
@@ -84,6 +146,8 @@ data class Recipient(
     val userId: String? = null,
     val hasSecret: Boolean = false,
     @SerialName("protected") val isProtected: Boolean = false,
+    val onCard: Boolean = false,
+    val cardSerial: String? = null,
 ) {
     val hidden: Boolean get() = keyId.all { it == '0' }
 }
@@ -134,12 +198,12 @@ fun interface CoreBridge {
     fun call(method: String, request: String): String
 }
 
-class SealException(val code: String, message: String) : Exception(message)
+class SealException(val code: String, message: String, val retries: Int? = null) : Exception(message)
 
 /** Result of an operation that may return text instead of writing a file. */
 data class OpOutput<T>(val result: T, val text: String?)
 
-class SealClient(private val bridge: CoreBridge, private val files: FileAccess) {
+class SealClient(private val bridge: CoreBridge, private val files: FileAccess, private val cards: CardAccess) {
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -153,6 +217,7 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess) 
             throw SealException(
                 err?.get("code")?.jsonPrimitive?.content ?: "internal",
                 err?.get("message")?.jsonPrimitive?.content ?: "unknown error",
+                err?.get("retries")?.jsonPrimitive?.content?.toIntOrNull(),
             )
         }
         env["result"] ?: JsonNull
@@ -224,30 +289,57 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess) 
 
     suspend fun inspect(input: Input): Inspection = call("inspect", Inspection.serializer()) { input("input", input) }
 
+    /** Runs [call] with the secret [unlock] gives: a passphrase field, or a card session. */
+    private suspend fun <T> unlocked(unlock: Unlock, passField: String, call: suspend (JsonObjectBuilder.() -> Unit) -> T): T =
+        when (unlock) {
+            is Unlock.Card -> cards.withCard { fd ->
+                call {
+                    putJsonObject("card") {
+                        put("fd", fd); put("pin", unlock.pin)
+                        unlock.serial?.let { put("serial", it) }
+                    }
+                }
+            }
+            is Unlock.Passphrase -> call { put(passField, unlock.value) }
+            Unlock.None -> call { }
+        }
+
     suspend fun encrypt(
         input: Input, output: FileRef?, recipients: List<String>, password: String?,
-        signer: String?, signerPassphrase: String?, armor: Boolean,
-    ): String? = withOutput("encrypt", JsonElement.serializer(), output) {
-        input("input", input)
-        putJsonArray("recipients") { recipients.forEach { add(it) } }
-        if (!password.isNullOrEmpty()) put("password", password)
-        if (signer != null) { put("signer", signer); put("signerPassphrase", signerPassphrase.orEmpty()) }
-        put("armor", armor)
-    }.text
-
-    suspend fun decrypt(input: Input, output: FileRef?, key: String?, passphrase: String?, password: String?): OpOutput<DecryptResult?> =
-        withOutput("decrypt", DecryptResult.serializer(), output) {
+        signer: String?, signerUnlock: Unlock, armor: Boolean,
+    ): String? = unlocked(signerUnlock, "signerPassphrase") { secret ->
+        withOutput("encrypt", JsonElement.serializer(), output) {
             input("input", input)
-            if (key != null) { put("key", key); put("passphrase", passphrase.orEmpty()) }
+            putJsonArray("recipients") { recipients.forEach { add(it) } }
             if (!password.isNullOrEmpty()) put("password", password)
+            if (signer != null) { put("signer", signer); secret() }
+            put("armor", armor)
+        }.text
+    }
+
+    suspend fun decrypt(input: Input, output: FileRef?, key: String?, unlock: Unlock, password: String?): OpOutput<DecryptResult?> =
+        unlocked(unlock, "passphrase") { secret ->
+            withOutput("decrypt", DecryptResult.serializer(), output) {
+                input("input", input)
+                if (key != null) { put("key", key); secret() }
+                if (!password.isNullOrEmpty()) put("password", password)
+            }
         }
 
     /** mode: detached, inline, cleartext */
-    suspend fun sign(input: Input, output: FileRef?, signer: String, passphrase: String?, mode: String, armor: Boolean): String? =
-        withOutput("sign", JsonElement.serializer(), output) {
-            input("input", input)
-            put("signer", signer); put("passphrase", passphrase.orEmpty()); put("mode", mode); put("armor", armor)
-        }.text
+    suspend fun sign(input: Input, output: FileRef?, signer: String, unlock: Unlock, mode: String, armor: Boolean): String? =
+        unlocked(unlock, "passphrase") { secret ->
+            withOutput("sign", JsonElement.serializer(), output) {
+                input("input", input)
+                put("signer", signer); put("mode", mode); put("armor", armor)
+                secret()
+            }.text
+        }
+
+    /** Reads the attached card and the stored keys it holds. */
+    suspend fun readCard(): CardRead = cards.withCard { fd ->
+        call("card.read", CardRead.serializer()) { putJsonObject("card") { put("fd", fd) } }
+    }
 
     suspend fun verifyDetached(data: Input, signature: Input): SigResult = call("verify", SigResult.serializer()) {
         input("signature", signature)

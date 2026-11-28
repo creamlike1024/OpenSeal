@@ -54,6 +54,7 @@ import org.openseal.app.core.Input
 import org.openseal.app.core.Inspection
 import org.openseal.app.core.KeyInfo
 import org.openseal.app.core.SigResult
+import org.openseal.app.core.Unlock
 import org.openseal.app.errorText
 
 private val pgpExtensions = listOf(".gpg", ".pgp", ".asc", ".sig")
@@ -63,7 +64,7 @@ private fun stripPgpExt(name: String): String? =
 
 /** The user's default key for an operation: the first usable own key. */
 private fun defaultOwnKey(keys: List<KeyInfo>, encrypt: Boolean): KeyInfo? =
-    keys.firstOrNull { it.hasSecret && it.usable && (if (encrypt) it.canEncrypt else it.canSign) }
+    keys.firstOrNull { it.isOwn && it.usable && (if (encrypt) it.canEncrypt else it.canSign) }
 
 @Composable
 private fun InfoCard(text: String, action: String? = null, onAction: () -> Unit = {}) {
@@ -111,13 +112,12 @@ fun EncryptScreen(nav: NavController) {
     var usePassword by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var password2 by remember { mutableStateOf("") }
-    val signers = keys.filter { it.hasSecret && it.usable && it.canSign }
+    val signers = keys.filter { it.isOwn && it.usable && it.canSign }
     var signerFpr by remember { mutableStateOf<String?>(null) }
     val signer = signers.firstOrNull { it.fingerprint == signerFpr } ?: signers.firstOrNull()
     var sign by remember { mutableStateOf(true) }
     var armor by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    var askPass by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<FileRef?>(null) }
     var outText by remember { mutableStateOf<String?>(null) }
@@ -127,26 +127,24 @@ fun EncryptScreen(nav: NavController) {
     val canRun = input.current != null && (finalRecipients.isNotEmpty() || (usePassword && password.isNotEmpty())) && passwordOk &&
         (!sign || signer != null)
 
-    fun run(signerPass: String?) {
+    val unlocker = rememberUnlocker()
+
+    suspend fun op(signerUnlock: Unlock) {
         val src = input.current ?: return
         busy = true
-        scope.launch {
-            try {
-                val textOut = input.textMode
-                val dest = if (textOut) null else {
-                    val f = (src as Input.File).ref
-                    app.platform.createFile(f.name + if (armor) ".asc" else ".gpg") ?: return@launch
-                }
-                val t = app.client.encrypt(
-                    src, dest, finalRecipients, password.takeIf { usePassword },
-                    signer?.fingerprint?.takeIf { sign }, signerPass, armor = armor || textOut,
-                )
-                saved = dest; outText = t
-            } catch (e: Exception) {
-                app.toast(errorText(e))
-            } finally {
-                busy = false
+        try {
+            val textOut = input.textMode
+            val dest = if (textOut) null else {
+                val f = (src as Input.File).ref
+                app.platform.createFile(f.name + if (armor) ".asc" else ".gpg") ?: return
             }
+            val t = app.client.encrypt(
+                src, dest, finalRecipients, password.takeIf { usePassword },
+                signer?.fingerprint?.takeIf { sign }, signerUnlock, armor = armor || textOut,
+            )
+            saved = dest; outText = t
+        } finally {
+            busy = false
         }
     }
 
@@ -180,7 +178,8 @@ fun EncryptScreen(nav: NavController) {
             if (!input.textMode) SettingSwitch("文本格式（ASCII armor）", "输出 .asc，可以粘贴到邮件或聊天中", armor) { armor = it }
 
             BusyButton("加密", busy, canRun) {
-                if (sign && signer != null && signer.isProtected) askPass = true else run(null)
+                if (sign && signer != null) unlocker.start(signer, sign = true, purpose = "签名") { op(it) }
+                else unlocker.plain { op(Unlock.None) }
             }
             saved?.let { SavedFileCard(it, "已加密并保存") }
             outText?.let { OutputTextCard("加密结果", it) }
@@ -193,7 +192,7 @@ fun EncryptScreen(nav: NavController) {
         recipients.toSet(), multi = true,
         onDismiss = { picking = false },
     ) { s -> picking = false; recipients.clear(); recipients.addAll(s) }
-    if (askPass && signer != null) PassphraseDialog(signer, "签名", onDismiss = { askPass = false }) { askPass = false; run(it) }
+    UnlockHost(unlocker)
 }
 
 // ---- Decrypt ----
@@ -219,30 +218,28 @@ fun DecryptScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
     val input = rememberInputState(remember { app.takePending() })
     val ins = rememberInspection(input)
-    var askKey by remember { mutableStateOf<KeyInfo?>(null) }
     var askPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<FileRef?>(null) }
     var outText by remember { mutableStateOf<String?>(null) }
     var sig by remember { mutableStateOf<SigResult?>(null) }
 
-    val mine = ins?.recipients.orEmpty().filter { it.hasSecret }.mapNotNull { app.key(it.fingerprint) }
+    // Own keys first with a local secret, then cards.
+    val mine = ins?.recipients.orEmpty().filter { it.hasSecret || it.onCard }
+        .sortedBy { it.onCard }.mapNotNull { app.key(it.fingerprint) }
+    val unlocker = rememberUnlocker()
 
-    fun run(key: KeyInfo?, passphrase: String?, password: String?) {
+    suspend fun op(key: KeyInfo?, unlock: Unlock, password: String?) {
         val src = input.current ?: return
         busy = true
-        scope.launch {
-            try {
-                val dest = if (src is Input.File) {
-                    app.platform.createFile(stripPgpExt(src.ref.name) ?: (src.ref.name + ".decrypted")) ?: return@launch
-                } else null
-                val r = app.client.decrypt(src, dest, key?.fingerprint, passphrase, password)
-                saved = dest; outText = r.text; sig = r.result?.signature
-            } catch (e: Exception) {
-                app.toast(errorText(e))
-            } finally {
-                busy = false
-            }
+        try {
+            val dest = if (src is Input.File) {
+                app.platform.createFile(stripPgpExt(src.ref.name) ?: (src.ref.name + ".decrypted")) ?: return
+            } else null
+            val r = app.client.decrypt(src, dest, key?.fingerprint, unlock, password)
+            saved = dest; outText = r.text; sig = r.result?.signature
+        } finally {
+            busy = false
         }
     }
 
@@ -250,10 +247,9 @@ fun DecryptScreen(nav: NavController) {
         val i = ins ?: return
         val k = mine.firstOrNull()
         when {
-            k != null && k.isProtected -> askKey = k
-            k != null -> run(k, null, null)
+            k != null -> unlocker.start(k, sign = false, purpose = "解密") { op(k, it, null) }
             i.symmetric -> askPassword = true
-            i.recipients.any { it.hidden } -> run(null, null, null)
+            i.recipients.any { it.hidden } -> unlocker.plain { op(null, Unlock.None, null) }
             else -> app.toast("这条消息不是加密给你的任何密钥的")
         }
     }
@@ -276,7 +272,9 @@ fun DecryptScreen(nav: NavController) {
                 SectionTitle("加密给")
                 ins.recipients.forEach { r ->
                     val k = app.key(r.fingerprint)
-                    if (k != null) KeyRow(k, onClick = null, trailing = { if (k.hasSecret) SmallBadge("你的密钥") })
+                    if (k != null) KeyRow(k, onClick = null, trailing = {
+                        if (r.onCard) SmallBadge("智能卡") else if (r.hasSecret) SmallBadge("你的密钥")
+                    })
                     else ListItem(
                         leadingContent = { Icon(Icons.Outlined.Lock, null) },
                         headlineContent = { Text(if (r.hidden) "隐藏的收件人" else "未知密钥") },
@@ -302,9 +300,9 @@ fun DecryptScreen(nav: NavController) {
         }
     }
 
-    askKey?.let { k -> PassphraseDialog(k, "解密", onDismiss = { askKey = null }) { p -> askKey = null; run(k, p, null) } }
-    if (askPassword) TextPromptDialog("输入密码", "加密时设置的密码", "解密", password = true, onDismiss = { askPassword = false }) {
-        askPassword = false; run(null, null, it)
+    UnlockHost(unlocker)
+    if (askPassword) TextPromptDialog("输入密码", "加密时设置的密码", "解密", password = true, onDismiss = { askPassword = false }) { pw ->
+        askPassword = false; unlocker.plain { op(null, Unlock.None, pw) }
     }
 }
 
@@ -316,35 +314,32 @@ fun SignScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
     val keys by app.keys.collectAsState()
     val input = rememberInputState(remember { app.takePending() })
-    val signers = keys.filter { it.hasSecret && it.usable && it.canSign }
+    val signers = keys.filter { it.isOwn && it.usable && it.canSign }
     var signerFpr by remember { mutableStateOf<String?>(null) }
     val signer = signers.firstOrNull { it.fingerprint == signerFpr } ?: signers.firstOrNull()
     var detached by remember { mutableStateOf(true) }
     var armor by remember { mutableStateOf(true) }
-    var askPass by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<FileRef?>(null) }
     var outText by remember { mutableStateOf<String?>(null) }
 
-    fun run(pass: String?) {
+    val unlocker = rememberUnlocker()
+
+    suspend fun op(unlock: Unlock) {
         val src = input.current ?: return
         val s = signer ?: return
         busy = true
-        scope.launch {
-            try {
-                if (src is Input.File) {
-                    val ext = if (detached) (if (armor) ".asc" else ".sig") else (if (armor) ".asc" else ".gpg")
-                    val dest = app.platform.createFile(src.ref.name + ext) ?: return@launch
-                    app.client.sign(src, dest, s.fingerprint, pass, if (detached) "detached" else "inline", armor)
-                    saved = dest
-                } else {
-                    outText = app.client.sign(src, null, s.fingerprint, pass, "cleartext", true)
-                }
-            } catch (e: Exception) {
-                app.toast(errorText(e))
-            } finally {
-                busy = false
+        try {
+            if (src is Input.File) {
+                val ext = if (detached) (if (armor) ".asc" else ".sig") else (if (armor) ".asc" else ".gpg")
+                val dest = app.platform.createFile(src.ref.name + ext) ?: return
+                app.client.sign(src, dest, s.fingerprint, unlock, if (detached) "detached" else "inline", armor)
+                saved = dest
+            } else {
+                outText = app.client.sign(src, null, s.fingerprint, unlock, "cleartext", true)
             }
+        } finally {
+            busy = false
         }
     }
 
@@ -375,13 +370,13 @@ fun SignScreen(nav: NavController) {
             }
 
             BusyButton("签名", busy, input.current != null && signer != null) {
-                if (signer?.isProtected == true) askPass = true else run(null)
+                signer?.let { k -> unlocker.start(k, sign = true, purpose = "签名") { op(it) } }
             }
             saved?.let { SavedFileCard(it, "签名已保存") }
             outText?.let { OutputTextCard("签名后的文本", it) }
         }
     }
-    if (askPass && signer != null) PassphraseDialog(signer, "签名", onDismiss = { askPass = false }) { askPass = false; run(it) }
+    UnlockHost(unlocker)
 }
 
 // ---- Verify ----

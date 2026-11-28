@@ -127,7 +127,7 @@ fun KeyRow(key: KeyInfo, onClick: (() -> Unit)?, trailing: @Composable (() -> Un
             Column {
                 val sub = listOf(key.email, key.shortId.chunked(4).joinToString(" ")).filter { it.isNotBlank() }.joinToString(" · ")
                 Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (key.revoked || key.expired || key.hasSecret || key.version == 6) {
+                if (key.revoked || key.expired || key.hasSecret || key.onCard || key.version == 6) {
                     Spacer(Modifier.padding(top = 4.dp))
                     KeyStatusBadges(key)
                 }
