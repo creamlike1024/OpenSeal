@@ -14,6 +14,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.openseal.app.core.CardAccess
@@ -66,7 +68,8 @@ class AndroidCards(private val activity: ComponentActivity, private val onChange
 
     private suspend fun permission(dev: UsbDevice): Boolean {
         if (usb.hasPermission(dev)) return true
-        pending?.complete(false)
+        // A request already on screen: wait for its answer instead of asking twice.
+        pending?.let { return it.await() }
         val d = CompletableDeferred<Boolean>()
         pending = d
         // Mutable: the system adds the device and the answer to the intent.
@@ -76,13 +79,16 @@ class AndroidCards(private val activity: ComponentActivity, private val onChange
         return d.await()
     }
 
-    override suspend fun <T> withCard(block: suspend (fd: Int) -> T): T {
+    /** One card conversation at a time: concurrent callers queue here. */
+    private val lock = Mutex()
+
+    override suspend fun <T> withCard(block: suspend (fd: Int) -> T): T = lock.withLock {
         val dev = devices().firstOrNull() ?: throw SealException("no_card", "no smart card attached")
         if (!permission(dev)) throw SealException("usb_denied", "USB permission denied")
         val conn = withContext(Dispatchers.IO) { usb.openDevice(dev) }
             ?: throw SealException("card_error", "cannot open the USB device")
         try {
-            return block(conn.fileDescriptor)
+            block(conn.fileDescriptor)
         } finally {
             conn.close()
         }
