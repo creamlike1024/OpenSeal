@@ -1,0 +1,61 @@
+package org.openseal.app
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import org.openseal.app.core.CoreBridge
+import org.openseal.app.core.Input
+import org.openseal.app.core.SealClient
+import org.openseal.app.ui.App
+import org.openseal.core.seal.Seal
+
+class OpenSealApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Seal.init(filesDir.absolutePath)
+    }
+}
+
+/** The gomobile-generated binding of the Go core. */
+private val goBridge = CoreBridge { method, request -> String(Seal.call(method, request.toByteArray())) }
+
+class MainActivity : ComponentActivity() {
+    private lateinit var state: AppState
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val files = AndroidFiles(this)
+        val platform = AndroidPlatform(this, files)
+        state = AppState(SealClient(goBridge, files), platform, lifecycleScope)
+        if (savedInstanceState == null) handle(intent)
+        setContent { App(state) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        intent ?: return
+        val files = (state.platform as AndroidPlatform).files
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.let { state.receive(Input.File(files.describe(it))) }
+            Intent.ACTION_SEND -> {
+                val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                when {
+                    uri != null -> state.receive(Input.File(files.describe(uri)))
+                    !text.isNullOrEmpty() -> state.receive(Input.Text(text))
+                }
+            }
+        }
+    }
+}
