@@ -254,6 +254,7 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
     var confirmDeleteSecret by remember { mutableStateOf(false) }
     var confirmBackup by remember { mutableStateOf(false) }
     var changePass by remember { mutableStateOf(false) }
+    var toCard by remember { mutableStateOf(false) }
 
     if (key == null) {
         LaunchedEffect(Unit) { if (app.keysLoaded) nav.popBackStack() }
@@ -276,6 +277,9 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         actions = {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                if (key.hasSecret && key.version == 4) {
+                    DropdownMenuItem(text = { Text("移到智能卡") }, onClick = { menu = false; toCard = true })
+                }
                 if (key.hasSecret && key.subkeys.none { it.onCard }) {
                     DropdownMenuItem(text = { Text(if (key.isProtected) "修改密码" else "设置密码") }, onClick = { menu = false; changePass = true })
                     DropdownMenuItem(text = { Text("仅删除私钥") }, onClick = { menu = false; confirmDeleteSecret = true })
@@ -405,6 +409,11 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         onConfirm = { confirmBackup = false; exportTo(true) },
     )
     if (changePass) ChangePassphraseDialog(key, onDismiss = { changePass = false })
+    if (toCard) MoveToCardDialog(key, onDismiss = { toCard = false }) {
+        toCard = false
+        app.refreshKeys()
+        app.toast("已写入智能卡 ${it.card.serial}")
+    }
 }
 
 @Composable

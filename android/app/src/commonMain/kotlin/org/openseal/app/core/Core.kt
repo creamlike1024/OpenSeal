@@ -133,8 +133,19 @@ data class CardRead(val card: CardInfo, val keys: List<KeyInfo> = emptyList())
 
 /** Opens the attached smart card for one call; the fd stays the platform's. */
 interface CardAccess {
-    suspend fun <T> withCard(block: suspend (fd: Int) -> T): T
+    suspend fun <T> withCard(block: suspend (CardHandle) -> T): T
 }
+
+/** How the core reaches a card for one call. */
+sealed interface CardHandle {
+    /** An open USB device's file descriptor; it stays the platform's. */
+    data class Usb(val fd: Int) : CardHandle
+    /** A channel registered with the core (NFC). */
+    data class Channel(val id: Long) : CardHandle
+}
+
+@Serializable
+data class CardKeyResult(val card: CardInfo, val keys: List<KeyInfo> = emptyList(), val key: KeyInfo? = null)
 
 @Serializable
 data class ImportResult(val key: KeyInfo, val status: String)
@@ -292,10 +303,10 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
     /** Runs [call] with the secret [unlock] gives: a passphrase field, or a card session. */
     private suspend fun <T> unlocked(unlock: Unlock, passField: String, call: suspend (JsonObjectBuilder.() -> Unit) -> T): T =
         when (unlock) {
-            is Unlock.Card -> cards.withCard { fd ->
+            is Unlock.Card -> cards.withCard { h ->
                 call {
                     putJsonObject("card") {
-                        put("fd", fd); put("pin", unlock.pin)
+                        handle(h); put("pin", unlock.pin)
                         unlock.serial?.let { put("serial", it) }
                     }
                 }
@@ -337,9 +348,52 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
         }
 
     /** Reads the attached card and the stored keys it holds. */
-    suspend fun readCard(): CardRead = cards.withCard { fd ->
-        call("card.read", CardRead.serializer()) { putJsonObject("card") { put("fd", fd) } }
+    private fun JsonObjectBuilder.handle(h: CardHandle) {
+        when (h) {
+            is CardHandle.Usb -> put("fd", h.fd)
+            is CardHandle.Channel -> put("channel", h.id)
+        }
     }
+
+    /** Runs a card method with the attached card; [build] adds the method's fields. */
+    private suspend fun cardCall(method: String, build: JsonObjectBuilder.() -> Unit): CardKeyResult =
+        cards.withCard { h ->
+            call(method, CardKeyResult.serializer()) {
+                putJsonObject("card") { handle(h) }
+                build()
+            }
+        }
+
+    suspend fun readCard(): CardRead = cards.withCard { h ->
+        call("card.read", CardRead.serializer()) { putJsonObject("card") { handle(h) } }
+    }
+
+    /** which: "user" or "admin" */
+    suspend fun changeCardPin(which: String, old: String, new: String) =
+        cardCall("card.changePin") { put("which", which); put("old", old); put("new", new) }
+
+    suspend fun unblockCardPin(admin: String?, resetCode: String?, new: String) = cardCall("card.unblockPin") {
+        admin?.let { put("admin", it) }; resetCode?.let { put("resetCode", it) }; put("new", new)
+    }
+
+    /** With [admin] null, resets without the admin PIN by blocking it first. */
+    suspend fun resetCard(admin: String?) = cardCall("card.reset") {
+        if (admin != null) put("admin", admin) else put("forgot", true)
+    }
+
+    /** algorithm: curve25519, rsa2048, rsa3072, rsa4096 */
+    suspend fun generateOnCard(
+        admin: String, pin: String, name: String, email: String, algorithm: String, expiresIn: Long, overwrite: Boolean,
+    ) = cardCall("card.generate") {
+        put("admin", admin); put("pin", pin); put("name", name); put("email", email)
+        put("algorithm", algorithm); put("expiresIn", expiresIn); put("overwrite", overwrite)
+    }
+
+    suspend fun moveKeyToCard(fpr: String, passphrase: String, admin: String, deleteLocal: Boolean, overwrite: Boolean) =
+        cardCall("card.moveKey") {
+            put("fingerprint", fpr); put("passphrase", passphrase); put("admin", admin)
+            put("deleteLocal", deleteLocal); put("overwrite", overwrite)
+        }
 
     suspend fun verifyDetached(data: Input, signature: Input): SigResult = call("verify", SigResult.serializer()) {
         input("signature", signature)

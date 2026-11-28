@@ -39,9 +39,17 @@ class MainActivity : ComponentActivity() {
             if (::state.isInitialized) state.cardAttached = attached
         }
         state = AppState(SealClient(goBridge, files, cards), platform, lifecycleScope)
+        state.nfcPresent = cards.nfcPresent
+        cards.onNfc = { st, cancel -> runOnUiThread { state.nfcState = st; state.cancelNfc = cancel } }
         cards.refresh()
         if (savedInstanceState == null) handle(intent)
         setContent { App(state) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // NFC may have been switched on or off in the settings meanwhile.
+        state.nfcEnabled = cards.nfcEnabled
     }
 
     override fun onNewIntent(intent: Intent) {

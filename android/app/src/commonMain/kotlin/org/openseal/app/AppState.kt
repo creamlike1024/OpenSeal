@@ -32,6 +32,8 @@ interface Platform {
     suspend fun writeText(ref: FileRef, text: String)
 }
 
+enum class NfcState { IDLE, WAITING, ACTIVE }
+
 /** An input another app handed to us (share sheet or "open with"). */
 data class Incoming(val input: Input, val id: Long)
 
@@ -56,6 +58,17 @@ class AppState(
 
     /** Whether a smart card reader or token is plugged in (set by the platform). */
     var cardAttached by mutableStateOf(false)
+
+    /** Whether the phone has NFC, and whether it is switched on. */
+    var nfcPresent by mutableStateOf(false)
+    var nfcEnabled by mutableStateOf(false)
+
+    /** The NFC prompt: waiting for a card to be held to the phone, or talking to it. */
+    var nfcState by mutableStateOf(NfcState.IDLE)
+    var cancelNfc: (() -> Unit)? = null
+
+    /** A card is reachable: plugged in, or NFC can read one. */
+    val cardReachable: Boolean get() = cardAttached || nfcEnabled
 
     /** Bumped when a card is plugged in, so screens can re-read it. */
     var cardEvents by mutableStateOf(0)
@@ -117,6 +130,15 @@ fun errorText(t: Throwable): String = when (t) {
         "no_ccid" -> "这个 USB 设备不是智能卡读卡器"
         "card_unsupported" -> "此平台不支持智能卡"
         "card_error" -> "智能卡出错：${t.message}"
+        "nfc_disabled" -> "NFC 已关闭，请在系统设置中打开，或通过 USB 连接智能卡"
+        "nfc_lost" -> "卡片离开了感应区，请贴紧后重试"
+        "nfc_cancelled" -> "已取消"
+        "wrong_admin_pin" -> t.retries?.takeIf { it >= 0 }?.let { "管理员 PIN 错误，还剩 $it 次机会" } ?: "管理员 PIN 错误"
+        "wrong_reset_code" -> t.retries?.takeIf { it >= 0 }?.let { "重置码错误，还剩 $it 次机会" } ?: "重置码错误"
+        "pin_too_short" -> "新 PIN 太短：PIN 至少 6 位，管理员 PIN 至少 8 位"
+        "card_has_keys" -> "卡上已经有密钥"
+        "card_unsupported_key" -> "这个密钥的算法不能放到智能卡上"
+        "kdf_unsupported" -> "这张卡启用了 PIN 哈希（KDF），暂不支持"
         else -> t.message ?: "未知错误"
     }
     else -> t.message ?: t.toString()

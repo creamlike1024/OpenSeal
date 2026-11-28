@@ -1,5 +1,6 @@
 package org.openseal.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ fun CardScreen(nav: NavController) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf<Input?>(null) }
+    var dialog by remember { mutableStateOf<String?>(null) }
 
     fun load() {
         if (busy) return
@@ -59,23 +61,34 @@ fun CardScreen(nav: NavController) {
         scope.launch {
             runCatching { app.client.readCard() }
                 .onSuccess { read = it; app.refreshKeys() }
-                .onFailure { error = errorText(it) }
+                .onFailure { e ->
+                    // Over NFC, a cancelled wait just leaves the screen as it was.
+                    if ((e as? org.openseal.app.core.SealException)?.code != "nfc_cancelled") error = errorText(e)
+                }
             busy = false
         }
     }
 
+    fun updated(r: org.openseal.app.core.CardKeyResult, msg: String) {
+        dialog = null
+        read = CardRead(r.card, r.keys)
+        app.refreshKeys()
+        app.toast(msg)
+    }
+
     // Read whenever a card is plugged in; forget it when it is pulled out.
+    // A card read over NFC stays on screen until read again.
     LaunchedEffect(app.cardAttached, app.cardEvents) {
         if (app.cardAttached) load() else { read = null; error = null }
     }
 
     ScreenScaffold(
         "智能卡",
-        actions = { if (app.cardAttached) IconButton(onClick = ::load, enabled = !busy) { Icon(Icons.Outlined.Refresh, "重新读取") } },
+        actions = { if (app.cardReachable && read != null) IconButton(onClick = ::load, enabled = !busy) { Icon(Icons.Outlined.Refresh, "重新读取") } },
     ) { pad ->
         val r = read
         when {
-            !app.cardAttached -> Placeholder(Modifier.padding(pad))
+            r == null && !app.cardAttached -> Placeholder(Modifier.padding(pad), error, onNfc = ::load)
             r == null -> Box(Modifier.fillMaxSize().padding(pad).padding(32.dp), contentAlignment = Alignment.Center) {
                 if (error != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(error!!, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
@@ -87,8 +100,22 @@ fun CardScreen(nav: NavController) {
                     Text("正在读取智能卡…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            else -> FormColumn(pad) { CardDetails(r, nav, onImport = { scope.launch { app.platform.pickFile()?.let { importing = Input.File(it) } } }) }
+            else -> FormColumn(pad) {
+                CardDetails(r, nav, onImport = { scope.launch { app.platform.pickFile()?.let { importing = Input.File(it) } } })
+                CardManagement(r, onAction = { dialog = it })
+            }
         }
+    }
+    val r = read
+    if (r != null) when (dialog) {
+        "pin" -> ChangeCardPinDialog("user", { dialog = null }) { updated(it, "PIN 已修改") }
+        "admin" -> ChangeCardPinDialog("admin", { dialog = null }) { updated(it, "管理员 PIN 已修改") }
+        "unblock" -> UnblockPinDialog(r.card.resetRetries > 0, { dialog = null }) { updated(it, "PIN 已重设") }
+        "generate" -> GenerateOnCardDialog(r, { dialog = null }) { res ->
+            updated(res, "密钥已在卡上生成")
+            res.key?.let { nav.navigate(KeyDetailRoute(it.fingerprint)) }
+        }
+        "reset" -> ResetCardDialog(r.card.serial, r.card.adminRetries, { dialog = null }) { updated(it, "智能卡已恢复出厂设置") }
     }
     importing?.let { input ->
         ImportFlow(input, onDone = { importing = null; load() }, onCancel = { importing = null })
@@ -96,7 +123,8 @@ fun CardScreen(nav: NavController) {
 }
 
 @Composable
-private fun Placeholder(modifier: Modifier) {
+private fun Placeholder(modifier: Modifier, error: String?, onNfc: () -> Unit) {
+    val app = LocalApp.current
     Column(
         modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -107,10 +135,20 @@ private fun Placeholder(modifier: Modifier) {
         Text("插入 OpenPGP 智能卡", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            "通过 USB 连接 YubiKey、Nitrokey 等 OpenPGP 令牌或读卡器。插入后会自动读取。",
+            "通过 USB 连接 YubiKey、Nitrokey 等 OpenPGP 令牌或读卡器，插入后会自动读取。" +
+                if (app.nfcPresent) "支持 NFC 的卡也可以贴在手机背面读取。" else "",
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (app.nfcPresent) {
+            Spacer(Modifier.height(24.dp))
+            FilledTonalButton(onClick = onNfc, enabled = app.nfcEnabled) { Text("通过 NFC 读取") }
+            if (!app.nfcEnabled) Text("NFC 未打开", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        error?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
@@ -222,4 +260,28 @@ private fun RetryRow(label: String, retries: Int, hint: String) {
         }
         Text(if (retries == 0) "已锁定" else "剩余 $retries 次", color = color, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun CardManagement(r: CardRead, onAction: (String) -> Unit) {
+    val c = r.card
+    SectionTitle("管理")
+    @Composable
+    fun item(title: String, subtitle: String, action: String, danger: Boolean = false) =
+        androidx.compose.material3.ListItem(
+            modifier = Modifier.clickable { onAction(action) },
+            headlineContent = { Text(title, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified) },
+            supportingContent = { Text(subtitle) },
+            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    item("修改 PIN", "签名和解密时输入的 PIN", "pin")
+    item("修改管理员 PIN", "管理卡片时使用", "admin")
+    if (c.pinRetries < 3) item("解锁 PIN", if (c.pinRetries == 0) "PIN 已锁定，用管理员 PIN 设置新 PIN" else "用管理员 PIN 重设 PIN", "unblock")
+    item("在卡上生成密钥", "私钥只存在于卡上，无法导出", "generate")
+    item("恢复出厂设置", "删除卡上的 OpenPGP 密钥，PIN 恢复默认；忘记管理员 PIN 时也可用", "reset", danger = true)
+    Text(
+        "要把本机已有的密钥放到卡上，请在密钥详情页选择「移到智能卡」。",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }

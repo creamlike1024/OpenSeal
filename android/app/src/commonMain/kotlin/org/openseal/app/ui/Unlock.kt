@@ -102,7 +102,8 @@ fun UnlockHost(unlocker: Unlocker) {
                         error = if (n >= 0) "PIN 错误，还剩 $n 次机会" else "PIN 错误"
                         lastTry = n in 0..1
                     }
-                    "no_card", "usb_denied", "wrong_card", "card_removed", "card_busy", "card_timeout", "no_openpgp", "no_ccid" ->
+                    "no_card", "usb_denied", "wrong_card", "card_removed", "card_busy", "card_timeout", "no_openpgp", "no_ccid",
+                    "nfc_disabled", "nfc_lost", "nfc_cancelled", "kdf_unsupported" ->
                         error = errorText(e)
                     else -> { unlocker.request = null; app.toast(errorText(e)) }
                 }
@@ -128,11 +129,12 @@ fun UnlockHost(unlocker: Unlocker) {
                 )
                 if (card) {
                     Text(
-                        "私钥在智能卡上" + (req.key.cardSerial?.let { "（序列号 $it）" } ?: "") + "。请插入它。",
+                        "私钥在智能卡上" + (req.key.cardSerial?.let { "（序列号 $it）" } ?: "") +
+                            if (app.nfcEnabled) "。请插入它，或确定后贴在手机背面（NFC）。" else "。请插入它。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    if (!app.cardAttached) Text(
+                    if (!app.cardReachable) Text(
                         "未检测到智能卡", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
                 }

@@ -141,6 +141,8 @@ fun App(app: AppState) {
                 }
             }
 
+            NfcPrompt()
+
             when (val p = prompt) {
                 is Prompt.Plain -> AlertDialog(
                     onDismissRequest = { prompt = null },
@@ -296,4 +298,31 @@ private fun ActionTile(title: String, subtitle: String, icon: ImageVector, modif
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** Shown while an operation waits for, or talks to, a card over NFC. */
+@Composable
+private fun NfcPrompt() {
+    val app = LocalApp.current
+    val st = app.nfcState
+    if (st == org.openseal.app.NfcState.IDLE) return
+    AlertDialog(
+        onDismissRequest = {},
+        icon = { Icon(AppIcons.SdCard, null) },
+        title = { Text(if (st == org.openseal.app.NfcState.WAITING) "贴近智能卡" else "正在读取智能卡") },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    if (st == org.openseal.app.NfcState.WAITING) "请把智能卡贴在手机背面的 NFC 区域。"
+                    else "请保持卡片不动，直到完成。如果卡在闪烁，请触摸它。",
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            if (st == org.openseal.app.NfcState.WAITING) TextButton(onClick = { app.cancelNfc?.invoke() }) { Text("取消") }
+        },
+    )
 }
