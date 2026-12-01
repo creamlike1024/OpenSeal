@@ -3,6 +3,7 @@ package seal
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -242,5 +243,30 @@ func TestSetExpiryFacade(t *testing.T) {
 	json.Unmarshal(call(t, "keys.setExpiry", map[string]any{"fingerprint": res.Key.Fingerprint, "expiresAt": at, "card": pinned("123456")}), &got)
 	if got.Expires != at || sim.Signs <= signs {
 		t.Fatalf("card expiry %d, signs %d -> %d", got.Expires, signs, sim.Signs)
+	}
+}
+
+func TestUserIDFacade(t *testing.T) {
+	var k struct{ Fingerprint string }
+	json.Unmarshal(call(t, "keys.generate", map[string]any{"name": "Fac", "email": "fac@example.com", "passphrase": "pp"}), &k)
+	var got struct {
+		UserIDs []struct {
+			Raw, Email string
+			Revoked    bool
+		} `json:"userIds"`
+		Revoked bool
+	}
+	json.Unmarshal(call(t, "keys.addUserId", map[string]any{"fingerprint": k.Fingerprint, "passphrase": "pp", "email": "fac@two.example"}), &got)
+	if len(got.UserIDs) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	var cert struct{ Text string }
+	json.Unmarshal(call(t, "keys.revocationCert", map[string]any{"fingerprint": k.Fingerprint, "passphrase": "pp", "reason": 1}), &cert)
+	if !strings.Contains(cert.Text, "BEGIN PGP PUBLIC KEY BLOCK") {
+		t.Fatalf("cert %q", cert.Text)
+	}
+	json.Unmarshal(call(t, "keys.revoke", map[string]any{"fingerprint": k.Fingerprint, "passphrase": "pp", "reason": 3}), &got)
+	if !got.Revoked {
+		t.Fatal("not revoked")
 	}
 }

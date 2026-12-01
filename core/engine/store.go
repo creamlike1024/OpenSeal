@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	pgpErrors "github.com/ProtonMail/go-crypto/openpgp/errors"
 	openpgp "github.com/ProtonMail/go-crypto/openpgp/v2"
 	"github.com/ProtonMail/gopenpgp/v3/constants"
 	"github.com/ProtonMail/gopenpgp/v3/crypto"
@@ -272,7 +273,16 @@ func parseKeys(data []byte) ([]*openpgp.Entity, error) {
 // Import adds every key found in data to the store. A key already stored
 // is merged with the one imported: new user IDs, subkeys, signatures and
 // secret parts are added, nothing is lost.
-func (e *Engine) Import(data []byte) ([]ImportResult, error) { return e.importKeys(data, true, nil) }
+func (e *Engine) Import(data []byte) ([]ImportResult, error) {
+	res, err := e.importKeys(data, true, nil)
+	if err != nil {
+		// A revocation certificate holds no key, only its signature.
+		if rev, rerr := e.importRevocations(data); rerr == nil {
+			return rev, nil
+		}
+	}
+	return res, err
+}
 
 // ImportOnly imports the keys of data with those primary fingerprints.
 func (e *Engine) ImportOnly(data []byte, fingerprints []string) ([]ImportResult, error) {
@@ -304,7 +314,9 @@ func (e *Engine) importKeys(data []byte, save bool, only map[string]bool) ([]Imp
 	var res []ImportResult
 	for _, ent := range ents {
 		// Reject keys that do not verify (e.g. broken self-signatures).
-		if _, err := ent.VerifyPrimaryKey(time.Now(), nil); err != nil {
+		// Revoked and expired keys are kept: they tell what not to use.
+		if _, err := ent.VerifyPrimaryKey(time.Now(), nil); err != nil &&
+			!errors.Is(err, pgpErrors.ErrKeyRevoked) && !errors.Is(err, pgpErrors.ErrKeyExpired) {
 			continue
 		}
 		fpr := fingerprintHex(ent.PrimaryKey.Fingerprint)

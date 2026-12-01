@@ -325,6 +325,29 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
             }
         }
 
+    /** Runs a method that certifies with [fpr]'s primary key. */
+    private suspend fun <T> certify(method: String, ser: KSerializer<T>, fpr: String, unlock: Unlock, build: JsonObjectBuilder.() -> Unit): T =
+        unlocked(unlock, "passphrase") { secret ->
+            call(method, ser) { put("fingerprint", fpr); secret(); build() }
+        }
+
+    suspend fun addUserId(fpr: String, unlock: Unlock, name: String, email: String): KeyInfo =
+        certify("keys.addUserId", KeyInfo.serializer(), fpr, unlock) { put("name", name); put("email", email) }
+
+    suspend fun setPrimaryUserId(fpr: String, unlock: Unlock, userId: String): KeyInfo =
+        certify("keys.setPrimaryUserId", KeyInfo.serializer(), fpr, unlock) { put("userId", userId) }
+
+    suspend fun revokeUserId(fpr: String, unlock: Unlock, userId: String): KeyInfo =
+        certify("keys.revokeUserId", KeyInfo.serializer(), fpr, unlock) { put("userId", userId) }
+
+    /** reason: 0 none, 1 superseded, 2 compromised, 3 no longer used. */
+    suspend fun revokeKey(fpr: String, unlock: Unlock, reason: Int, text: String): KeyInfo =
+        certify("keys.revoke", KeyInfo.serializer(), fpr, unlock) { put("reason", reason); put("text", text) }
+
+    suspend fun revocationCert(fpr: String, unlock: Unlock, reason: Int, text: String): String =
+        certify("keys.revocationCert", JsonElement.serializer(), fpr, unlock) { put("reason", reason); put("text", text) }
+            .jsonObject["text"]!!.jsonPrimitive.content
+
     suspend fun changePassphrase(fpr: String, old: String, new: String) {
         raw("keys.changePassphrase", buildJsonObject { put("fingerprint", fpr); put("old", old); put("new", new) })
     }

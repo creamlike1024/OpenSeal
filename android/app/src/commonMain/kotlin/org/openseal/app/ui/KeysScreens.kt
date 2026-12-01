@@ -259,11 +259,27 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
     var changePass by remember { mutableStateOf(false) }
     var toCard by remember { mutableStateOf(false) }
     var changeExpiry by remember { mutableStateOf(false) }
+    var addUid by remember { mutableStateOf(false) }
+    var uidMenu by remember { mutableStateOf<org.openseal.app.core.UserId?>(null) }
+    var confirmRevokeUid by remember { mutableStateOf<org.openseal.app.core.UserId?>(null) }
+    var revokeKey by remember { mutableStateOf(false) }
+    var revCert by remember { mutableStateOf(false) }
     val unlocker = rememberUnlocker()
 
     if (key == null) {
         LaunchedEffect(Unit) { if (app.keysLoaded) nav.popBackStack() }
         return
+    }
+
+    val manage = key.canCertify && !key.revoked
+
+    /** Runs a certification with the key's primary secret, then shows the key as it is. */
+    fun certify(purpose: String, done: String, op: suspend (org.openseal.app.core.Unlock) -> Unit) {
+        unlocker.start(key, key.certifyUnlockKind, purpose) { u ->
+            op(u)
+            app.refreshKeys()
+            app.toast(done)
+        }
     }
 
     fun exportTo(secret: Boolean) {
@@ -292,6 +308,10 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
                 if (key.hasSecret && key.subkeys.none { it.onCard }) {
                     DropdownMenuItem(text = { Text(if (key.isProtected) "修改密码" else "设置密码") }, onClick = { menu = false; changePass = true })
                     DropdownMenuItem(text = { Text("仅删除私钥") }, onClick = { menu = false; confirmDeleteSecret = true })
+                }
+                if (manage) {
+                    DropdownMenuItem(text = { Text("生成吊销证书") }, onClick = { menu = false; revCert = true })
+                    DropdownMenuItem(text = { Text("吊销密钥", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; revokeKey = true })
                 }
                 DropdownMenuItem(text = { Text("删除密钥", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirmDelete = true })
             }
@@ -357,8 +377,9 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
                 SectionTitle("用户 ID")
                 key.userIds.forEach { u ->
                     ListItem(
-                        headlineContent = { Text(u.name.ifBlank { u.raw }) },
-                        supportingContent = if (u.email.isNotBlank() || u.comment != null) {
+                        modifier = if (manage && !u.revoked) Modifier.clickable { uidMenu = u } else Modifier,
+                        headlineContent = { Text(u.name.ifBlank { u.email.ifBlank { u.raw } }) },
+                        supportingContent = if (u.name.isNotBlank() && (u.email.isNotBlank() || !u.comment.isNullOrBlank())) {
                             { Text(listOfNotNull(u.email.takeIf { it.isNotBlank() }, u.comment?.takeIf { it.isNotBlank() }).joinToString(" · ")) }
                         } else null,
                         trailingContent = {
@@ -370,6 +391,9 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
+            }
+            if (manage) TextButton(onClick = { addUid = true }) {
+                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("添加用户 ID")
             }
 
             SectionTitle("子密钥")
@@ -418,6 +442,52 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         onConfirm = { confirmBackup = false; exportTo(true) },
     )
     if (changePass) ChangePassphraseDialog(key, onDismiss = { changePass = false })
+    if (addUid) AddUserIdDialog(onDismiss = { addUid = false }) { name, email ->
+        addUid = false
+        certify("添加用户 ID", "已添加用户 ID") { u -> app.client.addUserId(key.fingerprint, u, name, email) }
+    }
+    uidMenu?.let { u ->
+        AlertDialog(
+            onDismissRequest = { uidMenu = null },
+            title = { Text(u.raw) },
+            text = { Text("其他人更新你的公钥后才会看到这里的修改。") },
+            confirmButton = {
+                if (!u.primary) TextButton(onClick = {
+                    uidMenu = null
+                    certify("设为主要用户 ID", "已设为主要用户 ID") { x -> app.client.setPrimaryUserId(key.fingerprint, x, u.raw) }
+                }) { Text("设为主要") }
+            },
+            dismissButton = {
+                TextButton(onClick = { uidMenu = null; confirmRevokeUid = u }) { Text("吊销", color = MaterialTheme.colorScheme.error) }
+            },
+        )
+    }
+    confirmRevokeUid?.let { u ->
+        ConfirmDialog(
+            title = "吊销这个用户 ID？",
+            text = "「${u.raw}」将被标记为不再有效，这无法撤销。其他人更新你的公钥后，就不会再用这个地址找到它。",
+            confirm = "吊销", destructive = true,
+            onDismiss = { confirmRevokeUid = null },
+            onConfirm = {
+                confirmRevokeUid = null
+                certify("吊销用户 ID", "已吊销") { x -> app.client.revokeUserId(key.fingerprint, x, u.raw) }
+            },
+        )
+    }
+    if (revCert) RevocationDialog(key, certificate = true, onDismiss = { revCert = false }) { reason, text ->
+        revCert = false
+        scope.launch {
+            // Where to keep it first: the certificate is made once unlocked.
+            val ref = app.platform.createFile(key.fileBase() + "_REVOKE.asc") ?: return@launch
+            certify("生成吊销证书", "吊销证书已保存到 ${ref.name}") { u ->
+                app.platform.writeText(ref, app.client.revocationCert(key.fingerprint, u, reason, text))
+            }
+        }
+    }
+    if (revokeKey) RevocationDialog(key, certificate = false, onDismiss = { revokeKey = false }) { reason, text ->
+        revokeKey = false
+        certify("吊销密钥", "密钥已吊销。请分享更新后的公钥") { u -> app.client.revokeKey(key.fingerprint, u, reason, text) }
+    }
     if (changeExpiry) ExpiryDialog(key, onDismiss = { changeExpiry = false }) { at ->
         changeExpiry = false
         unlocker.start(key, key.certifyUnlockKind, "修改有效期") { u ->
@@ -432,6 +502,76 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         app.refreshKeys()
         app.toast("已写入智能卡 ${it.card.serial}")
     }
+}
+
+@Composable
+private fun AddUserIdDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    val emailBad = email.isNotBlank() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("添加用户 ID") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("例如给密钥加上新的邮箱地址。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(name, { name = it }, label = { Text("姓名") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    email, { email = it }, label = { Text("邮箱") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    isError = emailBad, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.trim(), email.trim()) }, enabled = (name.isNotBlank() || email.isNotBlank()) && !emailBad) { Text("添加") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+private val revocationReasons = listOf(
+    2 to "私钥可能已泄露",
+    1 to "已有新密钥替代",
+    3 to "不再使用",
+    0 to "不说明原因",
+)
+
+/** Asks for a revocation's reason; [certificate] makes one to keep instead of revoking now. */
+@Composable
+private fun RevocationDialog(key: KeyInfo, certificate: Boolean, onDismiss: () -> Unit, onConfirm: (Int, String) -> Unit) {
+    var reason by remember { mutableStateOf(if (certificate) 2 else 3) }
+    var ack by remember { mutableStateOf(certificate) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (certificate) "生成吊销证书" else "吊销密钥？") },
+        text = {
+            Column {
+                Text(
+                    if (certificate) "吊销证书能在私钥丢失或泄露后宣布这把密钥作废。把它和私钥分开保存好：任何拿到它的人都能吊销你的密钥。"
+                    else "吊销后，其他人更新你的公钥就会知道不能再给它加密，也不再信任它之后的签名。吊销无法撤销。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("原因", style = MaterialTheme.typography.labelLarge)
+                revocationReasons.forEach { (code, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { reason = code }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(reason == code, { reason = code })
+                        Text(label)
+                    }
+                }
+                if (!certificate) Row(Modifier.fillMaxWidth().clickable { ack = !ack }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(ack, { ack = it })
+                    Text("我明白吊销无法撤销")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(reason, "") }, enabled = ack) {
+                Text(if (certificate) "生成并保存" else "吊销", color = if (certificate) Color.Unspecified else MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 /** Chooses a new expiry, counted from today; at 0 for never. */

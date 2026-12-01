@@ -308,6 +308,38 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return nil, e.ChangePassphrase(r.Fingerprint, r.Old, r.New)
+	case "keys.addUserId", "keys.setPrimaryUserId", "keys.revokeUserId", "keys.revoke", "keys.revocationCert":
+		var r struct {
+			Fingerprint string   `json:"fingerprint"`
+			Passphrase  string   `json:"passphrase"`
+			Card        *cardReq `json:"card"`
+			Name        string   `json:"name"`
+			Email       string   `json:"email"`
+			UserID      string   `json:"userId"`
+			Reason      int      `json:"reason"`
+			Text        string   `json:"text"`
+		}
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return withCard(e, r.Card, 0x81, func(ck *engine.CardKeys) (any, error) {
+			switch method {
+			case "keys.addUserId":
+				return e.AddUserID(r.Fingerprint, r.Passphrase, ck, r.Name, r.Email)
+			case "keys.setPrimaryUserId":
+				return e.SetPrimaryUserID(r.Fingerprint, r.Passphrase, ck, r.UserID)
+			case "keys.revokeUserId":
+				return e.RevokeUserID(r.Fingerprint, r.Passphrase, ck, r.UserID, r.Text)
+			case "keys.revoke":
+				return e.RevokeKey(r.Fingerprint, r.Passphrase, ck, r.Reason, r.Text)
+			}
+			b, err := e.RevocationCertificate(r.Fingerprint, r.Passphrase, ck, r.Reason, r.Text)
+			if err != nil {
+				return nil, err
+			}
+			t := string(b)
+			return textResult{Text: &t}, nil
+		})
 	case "keys.setExpiry":
 		var r struct {
 			Fingerprint string   `json:"fingerprint"`
