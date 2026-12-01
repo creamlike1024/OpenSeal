@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -78,6 +79,7 @@ import org.openseal.app.core.Input
 @Serializable object SignRoute
 @Serializable object VerifyRoute
 @Serializable object CreateKeyRoute
+@Serializable object ApiAppsRoute
 @Serializable data class KeyDetailRoute(val fingerprint: String)
 
 private data class Tab(val route: Any, val label: String, val icon: ImageVector)
@@ -137,6 +139,7 @@ fun App(app: AppState) {
                     composable<SignRoute> { SignScreen(nav) }
                     composable<VerifyRoute> { VerifyScreen(nav) }
                     composable<CreateKeyRoute> { CreateKeyScreen(nav) }
+                    composable<ApiAppsRoute> { ApiAppsScreen(nav) }
                     composable<KeyDetailRoute> { KeyDetailScreen(nav, it.toRoute<KeyDetailRoute>().fingerprint) }
                 }
             }
@@ -282,6 +285,16 @@ private fun ToolsScreen(nav: NavController, router: InputRouter) {
                     }
                 }
             }
+
+            SectionTitle("其他应用")
+            Card(onClick = { nav.navigate(ApiAppsRoute) }, modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    leadingContent = { Icon(Icons.Outlined.Share, null) },
+                    headlineContent = { Text("已授权的应用") },
+                    supportingContent = { Text("邮件、密码管理等应用可以通过 OpenSeal 加密、解密和签名") },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                )
+            }
         }
     }
 }
@@ -302,7 +315,7 @@ private fun ActionTile(title: String, subtitle: String, icon: ImageVector, modif
 
 /** Shown while an operation waits for, or talks to, a card over NFC. */
 @Composable
-private fun NfcPrompt() {
+internal fun NfcPrompt() {
     val app = LocalApp.current
     val st = app.nfcState
     if (st == org.openseal.app.NfcState.IDLE) return

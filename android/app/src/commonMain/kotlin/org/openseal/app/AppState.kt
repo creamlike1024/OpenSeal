@@ -29,6 +29,11 @@ interface Platform {
     fun formatDateTime(epochSeconds: Long): String
     fun formatSize(bytes: Long): String
     fun nowSeconds(): Long
+    /** Apps allowed to use the OpenPGP API: package and label. */
+    fun apiApps(): List<Pair<String, String>>
+    fun revokeApiApp(pkg: String)
+    /** Forgets the passphrases the OpenPGP API keeps unlocked. */
+    fun forgetApiPassphrases()
     /** The same moment [years] calendar years later. */
     fun plusYears(epochSeconds: Long, years: Int): Long
     /** Writes text to a document created with [createFile]. */

@@ -30,7 +30,7 @@ class OpenSealApp : Application() {
 }
 
 /** The gomobile-generated binding of the Go core. */
-private val goBridge = CoreBridge { method, request -> String(Seal.call(method, request.toByteArray())) }
+internal val goBridge = CoreBridge { method, request -> String(Seal.call(method, request.toByteArray())) }
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: AppState

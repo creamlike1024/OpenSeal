@@ -76,6 +76,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        aidl = true
+    }
+
+    // Java sources: the OpenPGP API's parcelables (org.openintents.openpgp).
+    sourceSets["main"].java.srcDir("src/androidMain/java")
+
     packaging {
         jniLibs { useLegacyPackaging = false }
     }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
@@ -54,5 +55,24 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Confirmations of OpenPGP API calls, shown over the calling app. -->
+        <activity
+            android:name=".api.ApiActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:theme="@style/Theme.OpenSeal.Translucent" />
+
+        <!-- The OpenPGP API (org.openintents.openpgp) for mail and password apps. -->
+        <service
+            android:name=".api.OpenPgpService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="org.openintents.openpgp.IOpenPgpService" />
+                <action android:name="org.openintents.openpgp.IOpenPgpService2" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

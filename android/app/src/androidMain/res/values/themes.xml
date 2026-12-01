@@ -5,4 +5,10 @@
     </style>
     <color name="background">#F4FBF8</color>
     <color name="ic_launcher_background">#006A60</color>
+    <style name="Theme.OpenSeal.Translucent" parent="Theme.OpenSeal">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

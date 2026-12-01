@@ -135,6 +135,14 @@ class AndroidPlatform(private val activity: ComponentActivity, val files: Androi
 
     override fun nowSeconds(): Long = System.currentTimeMillis() / 1000
 
+    private val apiPerms by lazy { org.openseal.app.api.ApiPermissions(activity) }
+
+    override fun apiApps(): List<Pair<String, String>> = apiPerms.allowed().map { it to apiPerms.label(it) }
+
+    override fun revokeApiApp(pkg: String) = apiPerms.revoke(pkg)
+
+    override fun forgetApiPassphrases() = org.openseal.app.api.ApiState.forgetAll()
+
     override fun plusYears(epochSeconds: Long, years: Int): Long =
         java.util.Calendar.getInstance().apply { timeInMillis = epochSeconds * 1000; add(java.util.Calendar.YEAR, years) }
             .timeInMillis / 1000
