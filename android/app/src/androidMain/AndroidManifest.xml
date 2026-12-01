@@ -5,6 +5,8 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Public key lookups (Web Key Directory, keys.openpgp.org), on request. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".OpenSealApp"

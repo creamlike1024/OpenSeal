@@ -143,6 +143,37 @@ class AndroidPlatform(private val activity: ComponentActivity, val files: Androi
 
     override fun forgetApiPassphrases() = org.openseal.app.api.ApiState.forgetAll()
 
+    override suspend fun httpGet(url: String): HttpResponse? = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 10_000
+            c.readTimeout = 15_000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", "OpenSeal")
+            try {
+                val code = c.responseCode
+                val body = if (code in 200..299) c.inputStream.use { readLimited(it, 4 shl 20) } else ByteArray(0)
+                HttpResponse(code, body)
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    private fun readLimited(s: java.io.InputStream, max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = s.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > max) error("response too large")
+        }
+        return out.toByteArray()
+    }
+
+    override fun sha1(data: ByteArray): ByteArray = java.security.MessageDigest.getInstance("SHA-1").digest(data)
+
     override fun plusYears(epochSeconds: Long, years: Int): Long =
         java.util.Calendar.getInstance().apply { timeInMillis = epochSeconds * 1000; add(java.util.Calendar.YEAR, years) }
             .timeInMillis / 1000

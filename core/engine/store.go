@@ -269,8 +269,24 @@ func parseKeys(data []byte) ([]*openpgp.Entity, error) {
 	return ents, nil
 }
 
-// Import adds every key found in data to the store.
-func (e *Engine) Import(data []byte) ([]ImportResult, error) {
+// Import adds every key found in data to the store. A key already stored
+// is merged with the one imported: new user IDs, subkeys, signatures and
+// secret parts are added, nothing is lost.
+func (e *Engine) Import(data []byte) ([]ImportResult, error) { return e.importKeys(data, true, nil) }
+
+// ImportOnly imports the keys of data with those primary fingerprints.
+func (e *Engine) ImportOnly(data []byte, fingerprints []string) ([]ImportResult, error) {
+	only := map[string]bool{}
+	for _, f := range fingerprints {
+		only[normFpr(f)] = true
+	}
+	return e.importKeys(data, true, only)
+}
+
+// Preview reports what Import would do with data, without storing anything.
+func (e *Engine) Preview(data []byte) ([]ImportResult, error) { return e.importKeys(data, false, nil) }
+
+func (e *Engine) importKeys(data []byte, save bool, only map[string]bool) ([]ImportResult, error) {
 	ents, err := parseKeys(data)
 	if err != nil {
 		if _, ok := err.(*Error); ok {
@@ -278,48 +294,79 @@ func (e *Engine) Import(data []byte) ([]ImportResult, error) {
 		}
 		return nil, wrap(ErrNoKeysFound, err)
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	if save {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+	} else {
+		e.mu.RLock()
+		defer e.mu.RUnlock()
+	}
 	var res []ImportResult
 	for _, ent := range ents {
-		k, err := crypto.NewKeyFromEntity(ent)
-		if err != nil {
-			continue
-		}
 		// Reject keys that do not verify (e.g. broken self-signatures).
 		if _, err := ent.VerifyPrimaryKey(time.Now(), nil); err != nil {
 			continue
 		}
 		fpr := fingerprintHex(ent.PrimaryKey.Fingerprint)
+		if only != nil && !only[fpr] {
+			continue
+		}
+		k, err := crypto.NewKeyFromEntity(ent)
+		if err != nil {
+			continue
+		}
 		status := "new"
 		if old, ok := e.keys[fpr]; ok {
-			switch {
-			case k.IsPrivate() && !old.IsPrivate():
-				status = "secret_added"
-			case !k.IsPrivate() && old.IsPrivate():
-				// Keep our secret key; a public update is not merged yet.
-				res = append(res, ImportResult{Key: e.describe(old), Status: "unchanged"})
+			var merged *crypto.Key
+			if merged, status, err = merge(old, k); err != nil {
 				continue
-			default:
-				ob, _ := old.Serialize()
-				nb, _ := k.Serialize()
-				if bytes.Equal(ob, nb) {
-					res = append(res, ImportResult{Key: e.describe(old), Status: "unchanged"})
-					continue
-				}
-				status = "updated"
 			}
+			if status == "unchanged" {
+				res = append(res, ImportResult{Key: e.describe(old), Status: status})
+				continue
+			}
+			k = merged
 		}
-		if err := e.save(k); err != nil {
-			return res, err
+		if save {
+			if err := e.save(k); err != nil {
+				return res, err
+			}
+			e.keys[fpr] = k
 		}
-		e.keys[fpr] = k
 		res = append(res, ImportResult{Key: e.describe(k), Status: status})
 	}
 	if len(res) == 0 {
 		return nil, ErrNoKeysFound
 	}
 	return res, nil
+}
+
+// merge combines a stored key with an imported copy of it: secret_added
+// when the import brings the secret key, updated when it brings anything
+// else new, unchanged otherwise.
+func merge(old, imported *crypto.Key) (*crypto.Key, string, error) {
+	base, other, status := old, imported, "updated"
+	if imported.IsPrivate() && !old.IsPrivate() {
+		base, other, status = imported, old, "secret_added"
+	}
+	cp, err := base.Copy()
+	if err != nil {
+		return nil, "", err
+	}
+	changed := mergeEntity(cp.GetEntity(), other.GetEntity())
+	if !changed && status == "updated" {
+		return old, "unchanged", nil
+	}
+	// Serialize and read back: signatures are verified afresh.
+	b, err := cp.Serialize()
+	if err != nil {
+		return nil, "", err
+	}
+	nk, err := crypto.NewKey(b)
+	if err != nil {
+		return nil, "", err
+	}
+	return nk, status, nil
 }
 
 // Export returns a key: the public part, or the (still protected) secret key.

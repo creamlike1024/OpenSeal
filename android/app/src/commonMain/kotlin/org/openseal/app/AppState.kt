@@ -34,6 +34,9 @@ interface Platform {
     fun revokeApiApp(pkg: String)
     /** Forgets the passphrases the OpenPGP API keeps unlocked. */
     fun forgetApiPassphrases()
+    /** An HTTPS GET: the status and body, or null when the server is unreachable. */
+    suspend fun httpGet(url: String): HttpResponse?
+    fun sha1(data: ByteArray): ByteArray
     /** The same moment [years] calendar years later. */
     fun plusYears(epochSeconds: Long, years: Int): Long
     /** Writes text to a document created with [createFile]. */
@@ -41,6 +44,8 @@ interface Platform {
 }
 
 enum class NfcState { IDLE, WAITING, ACTIVE }
+
+class HttpResponse(val status: Int, val body: ByteArray)
 
 /** An input another app handed to us (share sheet or "open with"). */
 data class Incoming(val input: Input, val id: Long)

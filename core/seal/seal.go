@@ -9,6 +9,7 @@ package seal
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -83,6 +84,8 @@ func Call(method string, req []byte) []byte {
 type source struct {
 	Fd   *int    `json:"fd"`
 	Text *string `json:"text"`
+	// B64 carries binary data, base64-encoded.
+	B64 *string `json:"b64"`
 }
 
 func (s *source) open() (io.ReadCloser, error) {
@@ -93,6 +96,12 @@ func (s *source) open() (io.ReadCloser, error) {
 		return os.NewFile(uintptr(*s.Fd), "in"), nil
 	case s.Text != nil:
 		return io.NopCloser(strings.NewReader(*s.Text)), nil
+	case s.B64 != nil:
+		b, err := base64.StdEncoding.DecodeString(*s.B64)
+		if err != nil {
+			return nil, &engine.Error{Code: "invalid_input", Msg: "bad base64"}
+		}
+		return io.NopCloser(bytes.NewReader(b)), nil
 	}
 	return nil, &engine.Error{Code: "invalid_input", Msg: "missing input"}
 }
@@ -234,6 +243,8 @@ func dispatch(method string, req []byte) (any, error) {
 	case "keys.import":
 		var r struct {
 			Input *source `json:"input"`
+			// Only, when set, imports just the keys of these fingerprints.
+			Only []string `json:"only"`
 		}
 		if err := decode(req, &r); err != nil {
 			return nil, err
@@ -247,7 +258,27 @@ func dispatch(method string, req []byte) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if r.Only != nil {
+			return e.ImportOnly(data, r.Only)
+		}
 		return e.Import(data)
+	case "keys.preview":
+		var r struct {
+			Input *source `json:"input"`
+		}
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		in, err := r.Input.open()
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(io.LimitReader(in, 16<<20))
+		in.Close()
+		if err != nil {
+			return nil, err
+		}
+		return e.Preview(data)
 	case "keys.export":
 		var r fprReq
 		if err := decode(req, &r); err != nil {

@@ -80,6 +80,7 @@ import org.openseal.app.core.Input
 @Serializable object VerifyRoute
 @Serializable object CreateKeyRoute
 @Serializable object ApiAppsRoute
+@Serializable data class LookupRoute(val query: String = "")
 @Serializable data class KeyDetailRoute(val fingerprint: String)
 
 private data class Tab(val route: Any, val label: String, val icon: ImageVector)
@@ -140,6 +141,7 @@ fun App(app: AppState) {
                     composable<VerifyRoute> { VerifyScreen(nav) }
                     composable<CreateKeyRoute> { CreateKeyScreen(nav) }
                     composable<ApiAppsRoute> { ApiAppsScreen(nav) }
+                    composable<LookupRoute> { LookupScreen(nav, it.toRoute<LookupRoute>().query) }
                     composable<KeyDetailRoute> { KeyDetailScreen(nav, it.toRoute<KeyDetailRoute>().fingerprint) }
                 }
             }

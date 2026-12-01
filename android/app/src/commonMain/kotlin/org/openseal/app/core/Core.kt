@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+
 package org.openseal.app.core
 
 import kotlinx.coroutines.Dispatchers
@@ -213,6 +215,8 @@ interface FileAccess {
 sealed interface Input {
     data class File(val ref: FileRef) : Input
     data class Text(val text: String) : Input
+    /** Binary data held in memory, such as a key downloaded. */
+    class Data(val bytes: ByteArray) : Input
 }
 
 /** The native core: method name and JSON in, JSON envelope out. */
@@ -253,6 +257,7 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
             when (input) {
                 is Input.File -> put("fd", files.openRead(input.ref))
                 is Input.Text -> put("text", input.text)
+                is Input.Data -> put("b64", kotlin.io.encoding.Base64.encode(input.bytes))
             }
         }
     }
@@ -290,8 +295,15 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
             put("algorithm", algorithm); put("expiresIn", expiresIn)
         }
 
-    suspend fun importKeys(input: Input): List<ImportResult> =
-        call("keys.import", ListSerializer(ImportResult.serializer())) { input("input", input) }
+    suspend fun importKeys(input: Input, only: List<String>? = null): List<ImportResult> =
+        call("keys.import", ListSerializer(ImportResult.serializer())) {
+            input("input", input)
+            only?.let { o -> putJsonArray("only") { o.forEach { add(it) } } }
+        }
+
+    /** What importing [input] would do, without storing anything. */
+    suspend fun previewKeys(input: Input): List<ImportResult> =
+        call("keys.preview", ListSerializer(ImportResult.serializer())) { input("input", input) }
 
     suspend fun exportKey(fpr: String, secret: Boolean): String =
         raw("keys.export", buildJsonObject { put("fingerprint", fpr); put("secret", secret) })

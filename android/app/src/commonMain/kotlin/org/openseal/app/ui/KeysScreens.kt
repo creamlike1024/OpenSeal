@@ -145,6 +145,9 @@ fun KeysScreen(nav: NavController) {
                     addSheet = false
                     scope.launch { app.platform.pickFile()?.let { importing = Input.File(it) } }
                 }
+                SheetItem(Icons.Outlined.Search, "在线查找", "按邮箱或指纹查找联系人的公钥") {
+                    addSheet = false; nav.navigate(LookupRoute())
+                }
                 SheetItem(AppIcons.ContentPaste, "从剪贴板导入", "粘贴 ASCII 格式的密钥") {
                     addSheet = false
                     val t = app.platform.readClipboard()
@@ -279,6 +282,7 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         actions = {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("从网络更新") }, onClick = { menu = false; nav.navigate(LookupRoute(key.fingerprint)) })
                 if (key.canCertify && !key.revoked) {
                     DropdownMenuItem(text = { Text("修改有效期") }, onClick = { menu = false; changeExpiry = true })
                 }
