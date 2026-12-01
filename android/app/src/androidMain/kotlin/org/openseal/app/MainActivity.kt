@@ -21,11 +21,27 @@ import org.openseal.app.ui.App
 import org.openseal.core.seal.Seal
 
 class OpenSealApp : Application() {
+    private var locales: String? = null
+
     override fun onCreate() {
         super.onCreate()
+        loadStrings()
         Seal.init(filesDir.absolutePath)
         // Debug builds log every CCID message to logcat (tag GoLog), secrets redacted.
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) Seal.setTrace(true)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        loadStrings()
+    }
+
+    /** The interface text in the system's language; activities recreated on a change see it. */
+    private fun loadStrings() {
+        val now = resources.configuration.locales.toLanguageTags()
+        if (now == locales) return
+        locales = now
+        kotlinx.coroutines.runBlocking { Strings.load() }
     }
 }
 

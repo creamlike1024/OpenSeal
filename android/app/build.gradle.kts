@@ -20,6 +20,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(compose.components.resources)
             implementation(libs.material.icons.core)
             implementation(libs.navigation.compose)
             implementation(libs.lifecycle.viewmodel.compose)
@@ -86,4 +87,10 @@ android {
     packaging {
         jniLibs { useLegacyPackaging = false }
     }
+}
+
+compose.resources {
+    publicResClass = false
+    packageOfResClass = "org.openseal.app.res"
+    generateResClass = always
 }

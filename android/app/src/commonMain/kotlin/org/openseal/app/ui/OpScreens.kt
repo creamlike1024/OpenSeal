@@ -2,6 +2,8 @@
 
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,11 +88,11 @@ private fun InfoCard(text: String, action: String? = null, onAction: () -> Unit 
 private fun OwnKeySelector(label: String, keys: List<KeyInfo>, selected: KeyInfo?, onSelect: (KeyInfo) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     if (selected == null) {
-        Text("没有可用的私钥", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
+        Text(str(Res.string.op_no_secret), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
         return
     }
     Card(onClick = { if (keys.size > 1) picking = true }, modifier = Modifier.fillMaxWidth()) {
-        KeyRow(selected, onClick = null, trailing = { if (keys.size > 1) TextButton(onClick = { picking = true }) { Text("更换") } })
+        KeyRow(selected, onClick = null, trailing = { if (keys.size > 1) TextButton(onClick = { picking = true }) { Text(str(Res.string.action_change_file)) } })
     }
     if (picking) KeyPickerSheet(label, keys, setOf(selected.fingerprint), multi = false, onDismiss = { picking = false }) { s ->
         picking = false
@@ -148,46 +150,46 @@ fun EncryptScreen(nav: NavController) {
         }
     }
 
-    ScreenScaffold("加密", onBack = { nav.popBackStack() }) { pad ->
+    ScreenScaffold(str(Res.string.action_encrypt), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
-            SectionTitle("要加密的内容")
-            InputPicker(input, "要加密的文本", onChanged = { saved = null; outText = null })
+            SectionTitle(str(Res.string.encrypt_content))
+            InputPicker(input, str(Res.string.encrypt_text_label), onChanged = { saved = null; outText = null })
 
-            SectionTitle("收件人")
-            Text("只有这些密钥的主人能解密。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (self != null) SettingSwitch("也加密给自己", "${self.displayName}：以后你自己也能打开", toSelf) { toSelf = it }
+            SectionTitle(str(Res.string.encrypt_recipients))
+            Text(str(Res.string.encrypt_recipients_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (self != null) SettingSwitch(str(Res.string.encrypt_to_self), str(Res.string.encrypt_to_self_hint, self.displayName), toSelf) { toSelf = it }
             recipients.mapNotNull { app.key(it) }.forEach { k ->
                 KeyRow(k, onClick = null, trailing = {
-                    IconButton(onClick = { recipients.remove(k.fingerprint) }) { Icon(Icons.Outlined.Close, "移除") }
+                    IconButton(onClick = { recipients.remove(k.fingerprint) }) { Icon(Icons.Outlined.Close, str(Res.string.action_remove)) }
                 })
             }
             OutlinedButton(onClick = { picking = true }, modifier = Modifier.padding(top = 4.dp)) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("添加收件人")
+                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(Res.string.encrypt_add_recipient))
             }
 
-            SectionTitle("选项")
-            SettingSwitch("同时用密码加密", "知道密码的人无需密钥也能解密", usePassword) { usePassword = it }
+            SectionTitle(str(Res.string.encrypt_options))
+            SettingSwitch(str(Res.string.encrypt_with_password), str(Res.string.encrypt_with_password_hint), usePassword) { usePassword = it }
             if (usePassword) {
-                PasswordField(password, { password = it }, "密码")
+                PasswordField(password, { password = it }, str(Res.string.field_passphrase))
                 Spacer(Modifier.height(8.dp))
                 val mismatch = password2.isNotEmpty() && password != password2
-                PasswordField(password2, { password2 = it }, "确认密码", isError = mismatch, supporting = if (mismatch) "两次输入不一致" else null)
+                PasswordField(password2, { password2 = it }, str(Res.string.field_confirm_passphrase), isError = mismatch, supporting = if (mismatch) str(Res.string.pin_mismatch) else null)
             }
-            SettingSwitch("签名", "让收件人确认是你发送的，且未被修改", sign && signer != null, enabled = signer != null) { sign = it }
-            if (sign && signer != null) OwnKeySelector("签名密钥", signers, signer) { signerFpr = it.fingerprint }
-            if (!input.textMode) SettingSwitch("文本格式（ASCII armor）", "输出 .asc，可以粘贴到邮件或聊天中", armor) { armor = it }
+            SettingSwitch(str(Res.string.action_sign), str(Res.string.encrypt_sign_hint), sign && signer != null, enabled = signer != null) { sign = it }
+            if (sign && signer != null) OwnKeySelector(str(Res.string.op_signing_key), signers, signer) { signerFpr = it.fingerprint }
+            if (!input.textMode) SettingSwitch(str(Res.string.op_armor), str(Res.string.op_armor_hint), armor) { armor = it }
 
-            BusyButton("加密", busy, canRun) {
-                if (sign && signer != null) unlocker.start(signer, sign = true, purpose = "签名") { op(it) }
+            BusyButton(str(Res.string.action_encrypt), busy, canRun) {
+                if (sign && signer != null) unlocker.start(signer, sign = true, purpose = str(Res.string.action_sign)) { op(it) }
                 else unlocker.plain { op(Unlock.None) }
             }
-            saved?.let { SavedFileCard(it, "已加密并保存") }
-            outText?.let { OutputTextCard("加密结果", it) }
+            saved?.let { SavedFileCard(it, str(Res.string.encrypt_saved)) }
+            outText?.let { OutputTextCard(str(Res.string.encrypt_result), it) }
         }
     }
 
     if (picking) KeyPickerSheet(
-        "选择收件人",
+        str(Res.string.encrypt_pick_recipients),
         keys.filter { it.canEncrypt && it.usable && it.fingerprint != self?.fingerprint },
         recipients.toSet(), multi = true,
         onDismiss = { picking = false },
@@ -247,61 +249,61 @@ fun DecryptScreen(nav: NavController) {
         val i = ins ?: return
         val k = mine.firstOrNull()
         when {
-            k != null -> unlocker.start(k, sign = false, purpose = "解密") { op(k, it, null) }
+            k != null -> unlocker.start(k, sign = false, purpose = str(Res.string.action_decrypt)) { op(k, it, null) }
             i.symmetric -> askPassword = true
             i.recipients.any { it.hidden } -> unlocker.plain { op(null, Unlock.None, null) }
-            else -> app.toast("这条消息不是加密给你的任何密钥的")
+            else -> app.toast(str(Res.string.decrypt_not_for_you))
         }
     }
 
-    ScreenScaffold("解密", onBack = { nav.popBackStack() }) { pad ->
+    ScreenScaffold(str(Res.string.action_decrypt), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
-            SectionTitle("加密的内容")
-            InputPicker(input, "粘贴加密的消息", "-----BEGIN PGP MESSAGE-----", onChanged = { saved = null; outText = null; sig = null })
+            SectionTitle(str(Res.string.decrypt_content))
+            InputPicker(input, str(Res.string.decrypt_paste), "-----BEGIN PGP MESSAGE-----", onChanged = { saved = null; outText = null; sig = null })
 
             when (ins?.kind) {
                 null, "encrypted" -> {}
-                "signed", "cleartext", "signature" -> InfoCard("这是签名数据，不是加密消息。", "去验证") {
+                "signed", "cleartext", "signature" -> InfoCard(str(Res.string.decrypt_is_signed), str(Res.string.action_go_verify)) {
                     app.pendingInput = input.current; nav.navigate(VerifyRoute) { popUpTo<DecryptRoute> { inclusive = true } }
                 }
-                "public_key", "secret_key" -> InfoCard("这是一个密钥文件。", "去导入") { nav.goTab(KeysRoute) }
-                else -> InfoCard("没有识别出 OpenPGP 加密数据。")
+                "public_key", "secret_key" -> InfoCard(str(Res.string.decrypt_is_key), str(Res.string.action_go_import)) { nav.goTab(KeysRoute) }
+                else -> InfoCard(str(Res.string.decrypt_not_encrypted))
             }
 
             if (ins?.kind == "encrypted") {
-                SectionTitle("加密给")
+                SectionTitle(str(Res.string.decrypt_recipients))
                 ins.recipients.forEach { r ->
                     val k = app.key(r.fingerprint)
                     if (k != null) KeyRow(k, onClick = null, trailing = {
-                        if (r.onCard) SmallBadge("智能卡") else if (r.hasSecret) SmallBadge("你的密钥")
+                        if (r.onCard) SmallBadge(str(Res.string.tab_card)) else if (r.hasSecret) SmallBadge(str(Res.string.decrypt_your_key))
                     })
                     else ListItem(
                         leadingContent = { Icon(Icons.Outlined.Lock, null) },
-                        headlineContent = { Text(if (r.hidden) "隐藏的收件人" else "未知密钥") },
-                        supportingContent = { if (!r.hidden) Text("密钥 ID ${r.keyId.chunked(4).joinToString(" ")}") },
+                        headlineContent = { Text(if (r.hidden) str(Res.string.decrypt_hidden_recipient) else str(Res.string.decrypt_unknown_key)) },
+                        supportingContent = { if (!r.hidden) Text(str(Res.string.decrypt_key_id, r.keyId.chunked(4).joinToString(" "))) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
                 if (ins.symmetric) ListItem(
                     leadingContent = { Icon(AppIcons.Key, null) },
-                    headlineContent = { Text("密码") },
-                    supportingContent = { Text("可以用密码解密") },
+                    headlineContent = { Text(str(Res.string.field_passphrase)) },
+                    supportingContent = { Text(str(Res.string.decrypt_password_ok)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
                 if (mine.isEmpty() && !ins.symmetric && ins.recipients.none { it.hidden }) {
-                    InfoCard("你没有能解密这条消息的私钥。")
+                    InfoCard(str(Res.string.decrypt_no_key))
                 }
             }
 
-            BusyButton("解密", busy, ins?.kind == "encrypted") { start() }
+            BusyButton(str(Res.string.action_decrypt), busy, ins?.kind == "encrypted") { start() }
             sig?.let { SignatureCard(it) }
-            saved?.let { SavedFileCard(it, "已解密并保存") }
-            outText?.let { OutputTextCard("解密结果", it, sensitive = true) }
+            saved?.let { SavedFileCard(it, str(Res.string.decrypt_saved)) }
+            outText?.let { OutputTextCard(str(Res.string.decrypt_result), it, sensitive = true) }
         }
     }
 
     UnlockHost(unlocker)
-    if (askPassword) TextPromptDialog("输入密码", "加密时设置的密码", "解密", password = true, onDismiss = { askPassword = false }) { pw ->
+    if (askPassword) TextPromptDialog(str(Res.string.passphrase_title), str(Res.string.decrypt_password_hint), str(Res.string.action_decrypt), password = true, onDismiss = { askPassword = false }) { pw ->
         askPassword = false; unlocker.plain { op(null, Unlock.None, pw) }
     }
 }
@@ -343,37 +345,37 @@ fun SignScreen(nav: NavController) {
         }
     }
 
-    ScreenScaffold("签名", onBack = { nav.popBackStack() }) { pad ->
+    ScreenScaffold(str(Res.string.action_sign), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
-            SectionTitle("要签名的内容")
-            InputPicker(input, "要签名的文本", onChanged = { saved = null; outText = null })
+            SectionTitle(str(Res.string.sign_content))
+            InputPicker(input, str(Res.string.sign_text_label), onChanged = { saved = null; outText = null })
 
-            SectionTitle("签名密钥")
-            OwnKeySelector("签名密钥", signers, signer) { signerFpr = it.fingerprint }
-            if (signer == null) TextButton(onClick = { nav.navigate(CreateKeyRoute) }) { Text("创建密钥") }
+            SectionTitle(str(Res.string.op_signing_key))
+            OwnKeySelector(str(Res.string.op_signing_key), signers, signer) { signerFpr = it.fingerprint }
+            if (signer == null) TextButton(onClick = { nav.navigate(CreateKeyRoute) }) { Text(str(Res.string.action_create_key)) }
 
             if (!input.textMode) {
-                SectionTitle("签名方式")
+                SectionTitle(str(Res.string.sign_mode))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(detached, { detached = true }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("单独的签名文件") }
-                    SegmentedButton(!detached, { detached = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("签名并打包") }
+                    SegmentedButton(detached, { detached = true }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(str(Res.string.sign_detached)) }
+                    SegmentedButton(!detached, { detached = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(str(Res.string.sign_inline)) }
                 }
                 Text(
-                    if (detached) "原文件保持不变，另存一个签名文件，验证时两个文件一起提供。"
-                    else "把原文件和签名打包成一个文件，对方验证后可以取出原文件。",
+                    if (detached) str(Res.string.sign_detached_hint)
+                    else str(Res.string.sign_inline_hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                SettingSwitch("文本格式（ASCII armor）", null, armor) { armor = it }
+                SettingSwitch(str(Res.string.op_armor), null, armor) { armor = it }
             } else {
-                InfoCard("文本会生成明文签名：原文保持可读，签名附在后面。")
+                InfoCard(str(Res.string.sign_cleartext_hint))
             }
 
-            BusyButton("签名", busy, input.current != null && signer != null) {
-                signer?.let { k -> unlocker.start(k, sign = true, purpose = "签名") { op(it) } }
+            BusyButton(str(Res.string.action_sign), busy, input.current != null && signer != null) {
+                signer?.let { k -> unlocker.start(k, sign = true, purpose = str(Res.string.action_sign)) { op(it) } }
             }
-            saved?.let { SavedFileCard(it, "签名已保存") }
-            outText?.let { OutputTextCard("签名后的文本", it) }
+            saved?.let { SavedFileCard(it, str(Res.string.sign_saved)) }
+            outText?.let { OutputTextCard(str(Res.string.sign_result), it) }
         }
     }
     UnlockHost(unlocker)
@@ -430,31 +432,31 @@ fun VerifyScreen(nav: NavController) {
         }
     }
 
-    ScreenScaffold("验证签名", onBack = { nav.popBackStack() }) { pad ->
+    ScreenScaffold(str(Res.string.verify_title), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
-            SectionTitle("签名")
-            InputPicker(input, "粘贴签名过的消息或签名", "-----BEGIN PGP SIGNED MESSAGE-----", onChanged = ::reset)
+            SectionTitle(str(Res.string.action_sign))
+            InputPicker(input, str(Res.string.verify_paste), "-----BEGIN PGP SIGNED MESSAGE-----", onChanged = ::reset)
 
             when (ins?.kind) {
                 null, "signature", "signed", "cleartext" -> {}
-                "encrypted" -> InfoCard("这是加密消息。", "去解密") {
+                "encrypted" -> InfoCard(str(Res.string.verify_is_encrypted), str(Res.string.action_go_decrypt)) {
                     app.pendingInput = input.current; nav.navigate(DecryptRoute) { popUpTo<VerifyRoute> { inclusive = true } }
                 }
-                else -> InfoCard("没有识别出 OpenPGP 签名。")
+                else -> InfoCard(str(Res.string.verify_not_signed))
             }
 
             if (detached) {
-                SectionTitle("被签名的原文件")
-                Text("这是单独的签名，还需要它所签名的原始内容。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionTitle(str(Res.string.verify_data_title))
+                Text(str(Res.string.verify_data_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                InputPicker(data, "原始文本", onChanged = ::reset)
+                InputPicker(data, str(Res.string.verify_data_text), onChanged = ::reset)
             }
 
-            BusyButton("验证", busy, (detached && data.current != null) || inline) { verify() }
+            BusyButton(str(Res.string.action_verify), busy, (detached && data.current != null) || inline) { verify() }
             result?.let { SignatureCard(it) }
-            content?.let { OutputTextCard("签名的内容", it) }
+            content?.let { OutputTextCard(str(Res.string.verify_content), it) }
             if (result != null && inline && input.current is Input.File && saved == null) {
-                FilledTonalButton(onClick = ::saveContent, modifier = Modifier.padding(top = 12.dp)) { Text("取出并保存原文件") }
+                FilledTonalButton(onClick = ::saveContent, modifier = Modifier.padding(top = 12.dp)) { Text(str(Res.string.verify_extract_save)) }
             }
             saved?.let { SavedFileCard(it) }
         }

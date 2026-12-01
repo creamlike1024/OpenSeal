@@ -2,6 +2,8 @@
 
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,12 +99,12 @@ fun KeysScreen(nav: NavController) {
     val others = filtered.filter { !it.isOwn }
 
     ScreenScaffold(
-        "密钥",
+        str(Res.string.tab_keys),
         fab = {
             ExtendedFloatingActionButton(
                 onClick = { addSheet = true },
                 icon = { Icon(Icons.Outlined.Add, null) },
-                text = { Text("添加") },
+                text = { Text(str(Res.string.action_add)) },
             )
         },
     ) { pad ->
@@ -114,22 +116,22 @@ fun KeysScreen(nav: NavController) {
                     OutlinedTextField(
                         query, { query = it },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        placeholder = { Text("搜索姓名、邮箱或指纹") },
+                        placeholder = { Text(str(Res.string.keys_search_hint)) },
                         leadingIcon = { Icon(Icons.Outlined.Search, null) },
                         singleLine = true,
                         shape = RoundedCornerShape(28.dp),
                     )
                 }
                 if (mine.isNotEmpty()) {
-                    item { SectionTitle("我的密钥", Modifier.padding(horizontal = 16.dp)) }
+                    item { SectionTitle(str(Res.string.keys_mine), Modifier.padding(horizontal = 16.dp)) }
                     items(mine, key = { it.fingerprint }) { k -> KeyRow(k, { nav.navigate(KeyDetailRoute(k.fingerprint)) }) }
                 }
                 if (others.isNotEmpty()) {
-                    item { SectionTitle("联系人的公钥", Modifier.padding(horizontal = 16.dp)) }
+                    item { SectionTitle(str(Res.string.keys_contacts), Modifier.padding(horizontal = 16.dp)) }
                     items(others, key = { it.fingerprint }) { k -> KeyRow(k, { nav.navigate(KeyDetailRoute(k.fingerprint)) }) }
                 }
                 if (filtered.isEmpty() && query.isNotBlank()) item {
-                    Text("没有匹配的密钥", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(str(Res.string.keys_no_match), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -138,20 +140,20 @@ fun KeysScreen(nav: NavController) {
     if (addSheet) {
         ModalBottomSheet(onDismissRequest = { addSheet = false }) {
             Column(Modifier.padding(bottom = 24.dp)) {
-                SheetItem(AppIcons.Key, "创建新密钥", "生成你自己的密钥对") {
+                SheetItem(AppIcons.Key, str(Res.string.keys_create_new), str(Res.string.keys_create_new_hint)) {
                     addSheet = false; nav.navigate(CreateKeyRoute)
                 }
-                SheetItem(AppIcons.InsertDriveFile, "从文件导入", ".asc、.gpg、.pgp 等公钥或私钥文件") {
+                SheetItem(AppIcons.InsertDriveFile, str(Res.string.keys_import_file), str(Res.string.keys_import_file_hint)) {
                     addSheet = false
                     scope.launch { app.platform.pickFile()?.let { importing = Input.File(it) } }
                 }
-                SheetItem(Icons.Outlined.Search, "在线查找", "按邮箱或指纹查找联系人的公钥") {
+                SheetItem(Icons.Outlined.Search, str(Res.string.keys_lookup), str(Res.string.keys_lookup_hint)) {
                     addSheet = false; nav.navigate(LookupRoute())
                 }
-                SheetItem(AppIcons.ContentPaste, "从剪贴板导入", "粘贴 ASCII 格式的密钥") {
+                SheetItem(AppIcons.ContentPaste, str(Res.string.keys_import_clipboard), str(Res.string.keys_import_clipboard_hint)) {
                     addSheet = false
                     val t = app.platform.readClipboard()
-                    if (t.isNullOrBlank()) app.toast("剪贴板为空") else importing = Input.Text(t)
+                    if (t.isNullOrBlank()) app.toast(str(Res.string.msg_clipboard_empty)) else importing = Input.Text(t)
                 }
             }
         }
@@ -179,15 +181,15 @@ private fun EmptyKeys(modifier: Modifier, onCreate: () -> Unit, onImport: () -> 
     ) {
         Icon(AppIcons.VpnKey, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
-        Text("还没有密钥", style = MaterialTheme.typography.titleLarge)
+        Text(str(Res.string.keys_empty_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            "创建自己的密钥来签名和接收加密文件；导入联系人的公钥来给他们加密、验证他们的签名。",
+            str(Res.string.keys_empty_text),
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        FilledTonalButton(onClick = onCreate) { Text("创建密钥") }
-        TextButton(onClick = onImport) { Text("导入密钥") }
+        FilledTonalButton(onClick = onCreate) { Text(str(Res.string.action_create_key)) }
+        TextButton(onClick = onImport) { Text(str(Res.string.keys_import)) }
     }
 }
 
@@ -207,7 +209,7 @@ fun ImportFlow(input: Input, onDone: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (results != null || error != null) onDone() },
         icon = { Icon(AppIcons.VpnKey, null) },
-        title = { Text(if (error != null) "导入失败" else if (results == null) "正在导入…" else "导入完成") },
+        title = { Text(if (error != null) str(Res.string.import_failed) else if (results == null) str(Res.string.import_running) else str(Res.string.import_done)) },
         text = {
             when {
                 error != null -> Text(error!!)
@@ -221,10 +223,10 @@ fun ImportFlow(input: Input, onDone: () -> Unit, onCancel: () -> Unit) {
                                 Text(r.key.displayName, style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     when (r.status) {
-                                        "new" -> if (r.key.hasSecret) "新的私钥" else "新的公钥"
-                                        "updated" -> "已更新"
-                                        "secret_added" -> "已添加私钥"
-                                        else -> "已存在，未改变"
+                                        "new" -> if (r.key.hasSecret) str(Res.string.import_new_secret) else str(Res.string.import_new_public)
+                                        "updated" -> str(Res.string.import_updated)
+                                        "secret_added" -> str(Res.string.import_secret_added)
+                                        else -> str(Res.string.import_unchanged)
                                     },
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -235,9 +237,9 @@ fun ImportFlow(input: Input, onDone: () -> Unit, onCancel: () -> Unit) {
             }
         },
         confirmButton = {
-            if (results != null || error != null) TextButton(onClick = onDone) { Text("好") }
+            if (results != null || error != null) TextButton(onClick = onDone) { Text(str(Res.string.action_ok)) }
         },
-        dismissButton = { if (results == null && error == null) TextButton(onClick = onCancel) { Text("取消") } },
+        dismissButton = { if (results == null && error == null) TextButton(onClick = onCancel) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
@@ -287,33 +289,33 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
             val name = key.fileBase() + if (secret) "_SECRET.asc" else ".asc"
             val ref = app.platform.createFile(name) ?: return@launch
             runCatching { app.platform.writeText(ref, app.client.exportKey(key.fingerprint, secret)) }
-                .onSuccess { app.toast("已保存 ${ref.name}") }
+                .onSuccess { app.toast(str(Res.string.msg_saved_as, ref.name)) }
                 .onFailure { app.toast(errorText(it)) }
         }
     }
 
     ScreenScaffold(
-        "密钥详情",
+        str(Res.string.detail_title),
         onBack = { nav.popBackStack() },
         actions = {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, str(Res.string.action_more)) }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("从网络更新") }, onClick = { menu = false; nav.navigate(LookupRoute(key.fingerprint)) })
+                DropdownMenuItem(text = { Text(str(Res.string.detail_update_from_network)) }, onClick = { menu = false; nav.navigate(LookupRoute(key.fingerprint)) })
                 if (key.canCertify && !key.revoked) {
-                    DropdownMenuItem(text = { Text("修改有效期") }, onClick = { menu = false; changeExpiry = true })
+                    DropdownMenuItem(text = { Text(str(Res.string.detail_change_expiry)) }, onClick = { menu = false; changeExpiry = true })
                 }
                 if (key.hasSecret && key.version == 4) {
-                    DropdownMenuItem(text = { Text("移到智能卡") }, onClick = { menu = false; toCard = true })
+                    DropdownMenuItem(text = { Text(str(Res.string.card_move_title)) }, onClick = { menu = false; toCard = true })
                 }
                 if (key.hasSecret && key.subkeys.none { it.onCard }) {
-                    DropdownMenuItem(text = { Text(if (key.isProtected) "修改密码" else "设置密码") }, onClick = { menu = false; changePass = true })
-                    DropdownMenuItem(text = { Text("仅删除私钥") }, onClick = { menu = false; confirmDeleteSecret = true })
+                    DropdownMenuItem(text = { Text(if (key.isProtected) str(Res.string.detail_change_passphrase) else str(Res.string.detail_set_passphrase)) }, onClick = { menu = false; changePass = true })
+                    DropdownMenuItem(text = { Text(str(Res.string.detail_delete_secret_only)) }, onClick = { menu = false; confirmDeleteSecret = true })
                 }
                 if (manage) {
-                    DropdownMenuItem(text = { Text("生成吊销证书") }, onClick = { menu = false; revCert = true })
-                    DropdownMenuItem(text = { Text("吊销密钥", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; revokeKey = true })
+                    DropdownMenuItem(text = { Text(str(Res.string.detail_make_revocation_cert)) }, onClick = { menu = false; revCert = true })
+                    DropdownMenuItem(text = { Text(str(Res.string.detail_revoke_key), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; revokeKey = true })
                 }
-                DropdownMenuItem(text = { Text("删除密钥", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirmDelete = true })
+                DropdownMenuItem(text = { Text(str(Res.string.detail_delete_key), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; confirmDelete = true })
             }
         },
     ) { pad ->
@@ -332,49 +334,49 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
             Card(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("指纹", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(str(Res.string.detail_fingerprint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Text(formatFingerprint(key.fingerprint), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
                     }
-                    IconButton(onClick = { app.platform.copyToClipboard("指纹", key.fingerprint); app.toast("指纹已复制") }) {
-                        Icon(AppIcons.ContentCopy, "复制指纹")
+                    IconButton(onClick = { app.platform.copyToClipboard(str(Res.string.detail_fingerprint), key.fingerprint); app.toast(str(Res.string.msg_fingerprint_copied)) }) {
+                        Icon(AppIcons.ContentCopy, str(Res.string.action_copy_fingerprint))
                     }
                 }
             }
 
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
-                    onClick = { scope.launch { runCatching { app.client.exportKey(key.fingerprint, false) }.onSuccess { app.platform.shareText(it, "${key.displayName} 的公钥") }.onFailure { app.toast(errorText(it)) } } },
+                    onClick = { scope.launch { runCatching { app.client.exportKey(key.fingerprint, false) }.onSuccess { app.platform.shareText(it, str(Res.string.detail_public_key_of, key.displayName)) }.onFailure { app.toast(errorText(it)) } } },
                     modifier = Modifier.weight(1f),
-                ) { Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("分享公钥") }
+                ) { Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(Res.string.action_share_public_key)) }
                 OutlinedButton(onClick = { exportTo(false) }, modifier = Modifier.weight(1f)) {
-                    Icon(AppIcons.Save, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("保存公钥")
+                    Icon(AppIcons.Save, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(Res.string.action_save_public_key))
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (key.canEncrypt && key.usable) OutlinedButton(
                     onClick = { app.pendingRecipients = listOf(key.fingerprint); nav.navigate(EncryptRoute) },
                     modifier = Modifier.weight(1f),
-                ) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("加密给它") }
+                ) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(Res.string.action_encrypt_to_it)) }
                 if (key.hasSecret) OutlinedButton(onClick = { confirmBackup = true }, modifier = Modifier.weight(1f)) {
-                    Icon(AppIcons.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("备份私钥")
+                    Icon(AppIcons.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(Res.string.action_backup_secret))
                 }
             }
 
-            SectionTitle("信息")
-            InfoRow("算法", key.algorithm)
-            InfoRow("密钥 ID", key.keyId.chunked(4).joinToString(" "))
-            InfoRow("创建于", app.platform.formatDate(key.created))
-            InfoRow("有效期至", if (key.expires == 0L) "永不过期" else app.platform.formatDate(key.expires))
-            InfoRow("格式", "OpenPGP v${key.version}")
+            SectionTitle(str(Res.string.detail_info))
+            InfoRow(str(Res.string.field_algorithm), key.algorithm)
+            InfoRow(str(Res.string.detail_key_id), key.keyId.chunked(4).joinToString(" "))
+            InfoRow(str(Res.string.detail_created), app.platform.formatDate(key.created))
+            InfoRow(str(Res.string.detail_expires), if (key.expires == 0L) str(Res.string.detail_never_expires) else app.platform.formatDate(key.expires))
+            InfoRow(str(Res.string.detail_format), "OpenPGP v${key.version}")
             if (key.isOwn) InfoRow(
-                "私钥保护",
-                if (key.onCard) "在智能卡上" + (key.cardSerial?.let { "（序列号 $it）" } ?: "")
-                else if (key.isProtected) "有密码" else "无密码（不安全）",
+                str(Res.string.detail_protection),
+                if (key.onCard) str(Res.string.detail_on_card) + (key.cardSerial?.let { str(Res.string.detail_card_serial, it) } ?: "")
+                else if (key.isProtected) str(Res.string.detail_has_passphrase) else str(Res.string.detail_no_passphrase),
             )
 
             if (key.userIds.isNotEmpty()) {
-                SectionTitle("用户 ID")
+                SectionTitle(str(Res.string.detail_user_ids))
                 key.userIds.forEach { u ->
                     ListItem(
                         modifier = if (manage && !u.revoked) Modifier.clickable { uidMenu = u } else Modifier,
@@ -384,8 +386,8 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
                         } else null,
                         trailingContent = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (u.primary) SmallBadge("主要")
-                                if (u.revoked) SmallBadge("已吊销", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                                if (u.primary) SmallBadge(str(Res.string.badge_primary))
+                                if (u.revoked) SmallBadge(str(Res.string.badge_revoked), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -393,10 +395,10 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
                 }
             }
             if (manage) TextButton(onClick = { addUid = true }) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("添加用户 ID")
+                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(Res.string.action_add_user_id))
             }
 
-            SectionTitle("子密钥")
+            SectionTitle(str(Res.string.detail_subkeys))
             key.subkeys.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider()
                 SubkeyRow(s, primary = i == 0)
@@ -405,72 +407,72 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
     }
 
     if (confirmDelete) ConfirmDialog(
-        title = "删除密钥？",
-        text = if (key.hasSecret) "这会删除 ${key.displayName} 的私钥和公钥。没有备份的话，用它加密的文件将永远无法解密。"
-        else "将从密钥库中删除 ${key.displayName} 的公钥。",
-        confirm = "删除", destructive = true,
+        title = str(Res.string.delete_key_title),
+        text = if (key.hasSecret) str(Res.string.delete_key_secret_text, key.displayName)
+        else str(Res.string.delete_key_public_text, key.displayName),
+        confirm = str(Res.string.action_delete), destructive = true,
         onDismiss = { confirmDelete = false },
         onConfirm = {
             confirmDelete = false
             scope.launch {
                 runCatching { app.client.deleteKey(key.fingerprint, false) }
-                    .onSuccess { app.toast("已删除"); app.refreshKeys(); nav.popBackStack() }
+                    .onSuccess { app.toast(str(Res.string.msg_deleted)); app.refreshKeys(); nav.popBackStack() }
                     .onFailure { app.toast(errorText(it)) }
             }
         },
     )
     if (confirmDeleteSecret) ConfirmDialog(
-        title = "删除私钥？",
-        text = "保留公钥，但删除私钥。之后不能再用它签名或解密。",
-        confirm = "删除私钥", destructive = true,
+        title = str(Res.string.delete_secret_title),
+        text = str(Res.string.delete_secret_text),
+        confirm = str(Res.string.action_delete_secret), destructive = true,
         onDismiss = { confirmDeleteSecret = false },
         onConfirm = {
             confirmDeleteSecret = false
             scope.launch {
                 runCatching { app.client.deleteKey(key.fingerprint, true) }
-                    .onSuccess { app.toast("私钥已删除"); app.refreshKeys() }
+                    .onSuccess { app.toast(str(Res.string.msg_secret_deleted)); app.refreshKeys() }
                     .onFailure { app.toast(errorText(it)) }
             }
         },
     )
     if (confirmBackup) ConfirmDialog(
-        title = "备份私钥",
-        text = if (key.isProtected) "导出的文件仍受你的密码保护。请把它保存在安全的地方，不要发送给任何人。"
-        else "这个私钥没有密码，导出的文件任何人拿到都能使用。建议先设置密码。",
-        confirm = "导出",
+        title = str(Res.string.action_backup_secret),
+        text = if (key.isProtected) str(Res.string.backup_protected_text)
+        else str(Res.string.backup_unprotected_text),
+        confirm = str(Res.string.action_export),
         onDismiss = { confirmBackup = false },
         onConfirm = { confirmBackup = false; exportTo(true) },
     )
     if (changePass) ChangePassphraseDialog(key, onDismiss = { changePass = false })
     if (addUid) AddUserIdDialog(onDismiss = { addUid = false }) { name, email ->
         addUid = false
-        certify("添加用户 ID", "已添加用户 ID") { u -> app.client.addUserId(key.fingerprint, u, name, email) }
+        certify(str(Res.string.action_add_user_id), str(Res.string.msg_user_id_added)) { u -> app.client.addUserId(key.fingerprint, u, name, email) }
     }
     uidMenu?.let { u ->
         AlertDialog(
             onDismissRequest = { uidMenu = null },
             title = { Text(u.raw) },
-            text = { Text("其他人更新你的公钥后才会看到这里的修改。") },
+            text = { Text(str(Res.string.uid_changes_note)) },
             confirmButton = {
                 if (!u.primary) TextButton(onClick = {
                     uidMenu = null
-                    certify("设为主要用户 ID", "已设为主要用户 ID") { x -> app.client.setPrimaryUserId(key.fingerprint, x, u.raw) }
-                }) { Text("设为主要") }
+                    certify(str(Res.string.uid_set_primary_purpose), str(Res.string.msg_primary_set)) { x -> app.client.setPrimaryUserId(key.fingerprint, x, u.raw) }
+                }) { Text(str(Res.string.action_set_primary)) }
             },
             dismissButton = {
-                TextButton(onClick = { uidMenu = null; confirmRevokeUid = u }) { Text("吊销", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { uidMenu = null; confirmRevokeUid = u }) { Text(str(Res.string.action_revoke_short), color = MaterialTheme.colorScheme.error) }
             },
         )
     }
     confirmRevokeUid?.let { u ->
         ConfirmDialog(
-            title = "吊销这个用户 ID？",
-            text = "「${u.raw}」将被标记为不再有效，这无法撤销。其他人更新你的公钥后，就不会再用这个地址找到它。",
-            confirm = "吊销", destructive = true,
+            title = str(Res.string.uid_revoke_title),
+            text = str(Res.string.uid_revoke_text, u.raw),
+            confirm = str(Res.string.action_revoke_short), destructive = true,
             onDismiss = { confirmRevokeUid = null },
             onConfirm = {
                 confirmRevokeUid = null
-                certify("吊销用户 ID", "已吊销") { x -> app.client.revokeUserId(key.fingerprint, x, u.raw) }
+                certify(str(Res.string.uid_revoke_purpose), str(Res.string.badge_revoked)) { x -> app.client.revokeUserId(key.fingerprint, x, u.raw) }
             },
         )
     }
@@ -479,28 +481,28 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         scope.launch {
             // Where to keep it first: the certificate is made once unlocked.
             val ref = app.platform.createFile(key.fileBase() + "_REVOKE.asc") ?: return@launch
-            certify("生成吊销证书", "吊销证书已保存到 ${ref.name}") { u ->
+            certify(str(Res.string.detail_make_revocation_cert), str(Res.string.msg_revocation_cert_saved, ref.name)) { u ->
                 app.platform.writeText(ref, app.client.revocationCert(key.fingerprint, u, reason, text))
             }
         }
     }
     if (revokeKey) RevocationDialog(key, certificate = false, onDismiss = { revokeKey = false }) { reason, text ->
         revokeKey = false
-        certify("吊销密钥", "密钥已吊销。请分享更新后的公钥") { u -> app.client.revokeKey(key.fingerprint, u, reason, text) }
+        certify(str(Res.string.detail_revoke_key), str(Res.string.msg_key_revoked)) { u -> app.client.revokeKey(key.fingerprint, u, reason, text) }
     }
     if (changeExpiry) ExpiryDialog(key, onDismiss = { changeExpiry = false }) { at ->
         changeExpiry = false
-        unlocker.start(key, key.certifyUnlockKind, "修改有效期") { u ->
+        unlocker.start(key, key.certifyUnlockKind, str(Res.string.detail_change_expiry)) { u ->
             app.client.setExpiry(key.fingerprint, u, at)
             app.refreshKeys()
-            app.toast(if (at == 0L) "已设为永不过期" else "有效期已改为 ${app.platform.formatDate(at)}")
+            app.toast(if (at == 0L) str(Res.string.msg_never_expires) else str(Res.string.msg_expiry_changed, app.platform.formatDate(at)))
         }
     }
     UnlockHost(unlocker)
     if (toCard) MoveToCardDialog(key, onDismiss = { toCard = false }) {
         toCard = false
         app.refreshKeys()
-        app.toast("已写入智能卡 ${it.card.serial}")
+        app.toast(str(Res.string.msg_written_to_card, it.card.serial))
     }
 }
 
@@ -511,29 +513,29 @@ private fun AddUserIdDialog(onDismiss: () -> Unit, onConfirm: (String, String) -
     val emailBad = email.isNotBlank() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加用户 ID") },
+        title = { Text(str(Res.string.action_add_user_id)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("例如给密钥加上新的邮箱地址。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(name, { name = it }, label = { Text("姓名") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(str(Res.string.uid_add_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(name, { name = it }, label = { Text(str(Res.string.field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    email, { email = it }, label = { Text("邮箱") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    email, { email = it }, label = { Text(str(Res.string.field_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     isError = emailBad, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name.trim(), email.trim()) }, enabled = (name.isNotBlank() || email.isNotBlank()) && !emailBad) { Text("添加") }
+            TextButton(onClick = { onConfirm(name.trim(), email.trim()) }, enabled = (name.isNotBlank() || email.isNotBlank()) && !emailBad) { Text(str(Res.string.action_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
-private val revocationReasons = listOf(
-    2 to "私钥可能已泄露",
-    1 to "已有新密钥替代",
-    3 to "不再使用",
-    0 to "不说明原因",
+private val revocationReasons get() = listOf(
+    2 to str(Res.string.reason_compromised),
+    1 to str(Res.string.reason_superseded),
+    3 to str(Res.string.reason_retired),
+    0 to str(Res.string.reason_none),
 )
 
 /** Asks for a revocation's reason; [certificate] makes one to keep instead of revoking now. */
@@ -543,16 +545,16 @@ private fun RevocationDialog(key: KeyInfo, certificate: Boolean, onDismiss: () -
     var ack by remember { mutableStateOf(certificate) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (certificate) "生成吊销证书" else "吊销密钥？") },
+        title = { Text(if (certificate) str(Res.string.detail_make_revocation_cert) else str(Res.string.revoke_key_title)) },
         text = {
             Column {
                 Text(
-                    if (certificate) "吊销证书能在私钥丢失或泄露后宣布这把密钥作废。把它和私钥分开保存好：任何拿到它的人都能吊销你的密钥。"
-                    else "吊销后，其他人更新你的公钥就会知道不能再给它加密，也不再信任它之后的签名。吊销无法撤销。",
+                    if (certificate) str(Res.string.revocation_cert_text)
+                    else str(Res.string.revoke_key_text),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("原因", style = MaterialTheme.typography.labelLarge)
+                Text(str(Res.string.revoke_reason), style = MaterialTheme.typography.labelLarge)
                 revocationReasons.forEach { (code, label) ->
                     Row(Modifier.fillMaxWidth().clickable { reason = code }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(reason == code, { reason = code })
@@ -561,16 +563,16 @@ private fun RevocationDialog(key: KeyInfo, certificate: Boolean, onDismiss: () -
                 }
                 if (!certificate) Row(Modifier.fillMaxWidth().clickable { ack = !ack }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(ack, { ack = it })
-                    Text("我明白吊销无法撤销")
+                    Text(str(Res.string.revoke_ack))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(reason, "") }, enabled = ack) {
-                Text(if (certificate) "生成并保存" else "吊销", color = if (certificate) Color.Unspecified else MaterialTheme.colorScheme.error)
+                Text(if (certificate) str(Res.string.action_generate_and_save) else str(Res.string.action_revoke_short), color = if (certificate) Color.Unspecified else MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
@@ -583,30 +585,30 @@ private fun ExpiryDialog(key: KeyInfo, onDismiss: () -> Unit, onConfirm: (Long) 
     var choice by remember { mutableStateOf(if (key.expires == 0L) 0 else 2) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("修改有效期") },
+        title = { Text(str(Res.string.detail_change_expiry)) },
         text = {
             Column {
                 Text(
-                    "当前：" + (if (key.expires == 0L) "永不过期" else app.platform.formatDate(key.expires)) +
-                        if (key.expired) "（已过期）" else "",
+                    str(Res.string.expiry_current) + (if (key.expires == 0L) str(Res.string.detail_never_expires) else app.platform.formatDate(key.expires)) +
+                        if (key.expired) str(Res.string.expiry_expired_suffix) else "",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(8.dp))
                 listOf(0, 1, 2, 5).forEach { y ->
                     Row(Modifier.fillMaxWidth().clickable { choice = y }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(choice == y, { choice = y })
-                        Text(if (y == 0) "永不过期" else "$y 年后（${app.platform.formatDate(app.platform.plusYears(now, y))}）")
+                        Text(if (y == 0) str(Res.string.detail_never_expires) else str(Res.string.expiry_years_from_now, y, app.platform.formatDate(app.platform.plusYears(now, y))))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "新的有效期需要让联系人更新你的公钥后才会生效：修改后请重新分享公钥。",
+                    str(Res.string.expiry_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(if (choice == 0) 0L else app.platform.plusYears(now, choice)) }) { Text("修改") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = { onConfirm(if (choice == 0) 0L else app.platform.plusYears(now, choice)) }) { Text(str(Res.string.action_change)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
@@ -625,19 +627,19 @@ private fun SubkeyRow(s: SubkeyInfo, primary: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(s.algorithm, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (primary) SmallBadge("主密钥")
-                if (s.canCertify) SmallBadge("认证")
-                if (s.canSign) SmallBadge("签名")
-                if (s.canEncrypt) SmallBadge("加密")
-                if (s.canAuth) SmallBadge("认证登录")
+                if (primary) SmallBadge(str(Res.string.subkey_primary))
+                if (s.canCertify) SmallBadge(str(Res.string.slot_auth))
+                if (s.canSign) SmallBadge(str(Res.string.action_sign))
+                if (s.canEncrypt) SmallBadge(str(Res.string.action_encrypt))
+                if (s.canAuth) SmallBadge(str(Res.string.subkey_auth))
             }
         }
         Text(s.keyId.chunked(4).joinToString(" "), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val status = buildList {
-            add("创建 " + app.platform.formatDate(s.created))
-            add(if (s.expires == 0L) "永不过期" else "至 " + app.platform.formatDate(s.expires))
-            if (s.revoked) add("已吊销") else if (s.expired) add("已过期")
-            if (s.onCard) add("私钥在智能卡上")
+            add(str(Res.string.subkey_created) + app.platform.formatDate(s.created))
+            add(if (s.expires == 0L) str(Res.string.detail_never_expires) else str(Res.string.subkey_until) + app.platform.formatDate(s.expires))
+            if (s.revoked) add(str(Res.string.badge_revoked)) else if (s.expired) add(str(Res.string.badge_expired))
+            if (s.onCard) add(str(Res.string.subkey_secret_on_card))
         }
         Text(status.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -655,12 +657,12 @@ private fun ChangePassphraseDialog(key: KeyInfo, onDismiss: () -> Unit) {
     val mismatch = confirm.isNotEmpty() && confirm != new
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (key.isProtected) "修改密码" else "设置密码") },
+        title = { Text(if (key.isProtected) str(Res.string.detail_change_passphrase) else str(Res.string.detail_set_passphrase)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (key.isProtected) PasswordField(old, { old = it; error = null }, "当前密码", isError = error != null, supporting = error)
-                PasswordField(new, { new = it }, "新密码", supporting = if (new.isEmpty()) "留空将移除密码保护" else null)
-                PasswordField(confirm, { confirm = it }, "确认新密码", isError = mismatch, supporting = if (mismatch) "两次输入不一致" else null)
+                if (key.isProtected) PasswordField(old, { old = it; error = null }, str(Res.string.passphrase_current), isError = error != null, supporting = error)
+                PasswordField(new, { new = it }, str(Res.string.passphrase_new), supporting = if (new.isEmpty()) str(Res.string.passphrase_empty_removes) else null)
+                PasswordField(confirm, { confirm = it }, str(Res.string.passphrase_confirm_new), isError = mismatch, supporting = if (mismatch) str(Res.string.pin_mismatch) else null)
             }
         },
         confirmButton = {
@@ -670,14 +672,14 @@ private fun ChangePassphraseDialog(key: KeyInfo, onDismiss: () -> Unit) {
                     busy = true
                     scope.launch {
                         runCatching { app.client.changePassphrase(key.fingerprint, old, new) }
-                            .onSuccess { app.toast("密码已更新"); app.refreshKeys(); onDismiss() }
+                            .onSuccess { app.toast(str(Res.string.msg_passphrase_updated)); app.refreshKeys(); onDismiss() }
                             .onFailure { error = errorText(it) }
                         busy = false
                     }
                 },
-            ) { Text("保存") }
+            ) { Text(str(Res.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
@@ -685,14 +687,14 @@ private fun ChangePassphraseDialog(key: KeyInfo, onDismiss: () -> Unit) {
 
 private data class AlgoOption(val id: String, val title: String, val desc: String)
 
-private val algoOptions = listOf(
-    AlgoOption("curve25519", "Curve25519（推荐）", "速度快、密钥短，GnuPG 2.2 及以上都支持"),
-    AlgoOption("rsa4096", "RSA 4096", "兼容非常老的软件；生成较慢"),
-    AlgoOption("rsa3072", "RSA 3072", "兼容老软件"),
-    AlgoOption("v6-ed25519", "OpenPGP v6（Ed25519）", "RFC 9580 新格式。GnuPG 暂不支持"),
+private val algoOptions get() = listOf(
+    AlgoOption("curve25519", str(Res.string.card_algo_25519), str(Res.string.algo_25519_desc)),
+    AlgoOption("rsa4096", "RSA 4096", str(Res.string.algo_rsa4096_desc)),
+    AlgoOption("rsa3072", "RSA 3072", str(Res.string.algo_rsa3072_desc)),
+    AlgoOption("v6-ed25519", str(Res.string.algo_v6_title), str(Res.string.algo_v6_desc)),
 )
 
-private val expiryOptions = listOf("永不" to 0L, "1 年" to 365L * 86400, "2 年" to 2 * 365L * 86400, "5 年" to 5 * 365L * 86400)
+private val expiryOptions get() = listOf(str(Res.string.expiry_never) to 0L, str(Res.string.expiry_1y) to 365L * 86400, str(Res.string.expiry_2y) to 2 * 365L * 86400, str(Res.string.expiry_5y) to 5 * 365L * 86400)
 
 @Composable
 fun CreateKeyScreen(nav: NavController) {
@@ -719,7 +721,7 @@ fun CreateKeyScreen(nav: NavController) {
             runCatching { app.client.generate(name.trim(), email.trim(), pass, algo, expiry) }
                 .onSuccess { k ->
                     app.refreshKeys()
-                    app.toast("密钥已创建")
+                    app.toast(str(Res.string.msg_key_created))
                     nav.navigate(KeyDetailRoute(k.fingerprint)) { popUpTo<CreateKeyRoute> { inclusive = true } }
                 }
                 .onFailure { app.toast(errorText(it)) }
@@ -727,42 +729,42 @@ fun CreateKeyScreen(nav: NavController) {
         }
     }
 
-    ScreenScaffold("创建密钥", onBack = { nav.popBackStack() }) { pad ->
+    ScreenScaffold(str(Res.string.action_create_key), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
             Text(
-                "其他人会看到这里的姓名和邮箱，用来确认这是你的密钥。",
+                str(Res.string.create_intro),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
             OutlinedTextField(
-                name, { name = it }, label = { Text("姓名") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                name, { name = it }, label = { Text(str(Res.string.field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                email, { email = it }, label = { Text("邮箱") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                isError = emailBad, supportingText = if (emailBad) { { Text("邮箱格式不正确") } } else null,
+                email, { email = it }, label = { Text(str(Res.string.field_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                isError = emailBad, supportingText = if (emailBad) { { Text(str(Res.string.create_email_invalid)) } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             )
-            SectionTitle("密码")
+            SectionTitle(str(Res.string.field_passphrase))
             Text(
-                "每次签名或解密时都需要这个密码。忘记密码后私钥将无法使用，任何人都无法找回。",
+                str(Res.string.create_passphrase_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            PasswordField(pass, { pass = it }, "密码", supporting = passwordHint(pass))
+            PasswordField(pass, { pass = it }, str(Res.string.field_passphrase), supporting = passwordHint(pass))
             Spacer(Modifier.height(8.dp))
-            PasswordField(pass2, { pass2 = it }, "确认密码", isError = mismatch, supporting = if (mismatch) "两次输入不一致" else null)
+            PasswordField(pass2, { pass2 = it }, str(Res.string.field_confirm_passphrase), isError = mismatch, supporting = if (mismatch) str(Res.string.pin_mismatch) else null)
 
             ListItem(
                 modifier = Modifier.padding(top = 12.dp).clickable { advanced = !advanced },
-                headlineContent = { Text("高级选项") },
-                supportingContent = { Text("${algoOptions.first { it.id == algo }.title.substringBefore('（')} · 有效期 ${expiryOptions.first { it.second == expiry }.first}") },
+                headlineContent = { Text(str(Res.string.create_advanced)) },
+                supportingContent = { Text(str(Res.string.create_advanced_summary, algoOptions.first { it.id == algo }.title.substringBefore('（'), expiryOptions.first { it.second == expiry }.first)) },
                 trailingContent = { Icon(if (advanced) AppIcons.ExpandLess else AppIcons.ExpandMore, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             if (advanced) {
-                Text("算法", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+                Text(str(Res.string.field_algorithm), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
                 algoOptions.forEach { o ->
                     ListItem(
                         modifier = Modifier.clickable { algo = o.id },
@@ -772,7 +774,7 @@ fun CreateKeyScreen(nav: NavController) {
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
-                Text("有效期", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
+                Text(str(Res.string.field_expiry), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     expiryOptions.forEachIndexed { i, (label, secs) ->
                         SegmentedButton(expiry == secs, { expiry = secs }, SegmentedButtonDefaults.itemShape(i, expiryOptions.size)) { Text(label) }
@@ -780,23 +782,23 @@ fun CreateKeyScreen(nav: NavController) {
                 }
             }
 
-            BusyButton("创建密钥", busy, valid) { if (pass.isEmpty()) noPassConfirm = true else generate() }
+            BusyButton(str(Res.string.action_create_key), busy, valid) { if (pass.isEmpty()) noPassConfirm = true else generate() }
             if (busy && algo.startsWith("rsa")) {
-                Text("RSA 密钥生成可能需要一些时间…", Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                Text(str(Res.string.create_rsa_slow), Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 
     if (noPassConfirm) ConfirmDialog(
-        title = "不设置密码？",
-        text = "没有密码时，任何能访问这台设备上应用数据的人都可以使用你的私钥。",
-        confirm = "仍然创建",
+        title = str(Res.string.create_no_pass_title),
+        text = str(Res.string.create_no_pass_text),
+        confirm = str(Res.string.create_anyway),
         onDismiss = { noPassConfirm = false; noPassAck = false },
         onConfirm = { if (noPassAck) { noPassConfirm = false; generate() } },
         extra = {
             Row(Modifier.padding(top = 12.dp).clickable { noPassAck = !noPassAck }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(noPassAck, { noPassAck = it })
-                Text("我了解风险")
+                Text(str(Res.string.create_ack_risk))
             }
         },
     )
@@ -804,8 +806,8 @@ fun CreateKeyScreen(nav: NavController) {
 
 private fun passwordHint(p: String): String? = when {
     p.isEmpty() -> null
-    p.length < 8 -> "太短：建议至少 8 位，或使用几个单词组成的短语"
-    p.length < 12 -> "还可以；更长会更安全"
-    else -> "强度不错"
+    p.length < 8 -> str(Res.string.strength_short)
+    p.length < 12 -> str(Res.string.strength_ok)
+    else -> str(Res.string.strength_good)
 }
 

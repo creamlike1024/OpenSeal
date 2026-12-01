@@ -1,5 +1,7 @@
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,7 +42,7 @@ import org.openseal.app.core.KeyInfo
 import org.openseal.app.core.SealException
 import org.openseal.app.errorText
 
-const val DEFAULT_PIN_HINT = "新卡的默认 PIN 是 123456，管理员 PIN 是 12345678。"
+val DEFAULT_PIN_HINT: String get() = str(Res.string.card_default_pins)
 
 /** Errors that leave a card dialog open for another try. */
 private val retryable = setOf(
@@ -76,7 +78,7 @@ fun CardOpDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 content()
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                if (busy) Text("正在操作智能卡…请不要拔出或移开卡片。", style = MaterialTheme.typography.bodySmall)
+                if (busy) Text(str(Res.string.card_working), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
@@ -102,10 +104,10 @@ fun CardOpDialog(
                         }
                     }
                 },
-            ) { Text(if (busy) "处理中…" else confirm, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified) }
+            ) { Text(if (busy) str(Res.string.msg_working) else confirm, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified) }
         },
         dismissButton = {
-            TextButton(onClick = { if (busy) scope.launch { runCatching { app.client.cancelCard() } } else onDismiss() }) { Text("取消") }
+            TextButton(onClick = { if (busy) scope.launch { runCatching { app.client.cancelCard() } } else onDismiss() }) { Text(str(Res.string.action_cancel)) }
         },
     )
 }
@@ -123,8 +125,8 @@ private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, text: String
 }
 
 private fun newPinError(pin: String, confirm: String, min: Int): String? = when {
-    pin.isNotEmpty() && pin.length < min -> "至少 $min 位"
-    confirm.isNotEmpty() && confirm != pin -> "两次输入不一致"
+    pin.isNotEmpty() && pin.length < min -> str(Res.string.pin_min_length, min)
+    confirm.isNotEmpty() && confirm != pin -> str(Res.string.pin_mismatch)
     else -> null
 }
 
@@ -139,18 +141,18 @@ fun ChangeCardPinDialog(which: String, onDismiss: () -> Unit, onDone: (CardKeyRe
     var confirm by remember { mutableStateOf("") }
     val err = newPinError(new, confirm, min)
     CardOpDialog(
-        title = if (admin) "修改管理员 PIN" else "修改 PIN",
-        confirm = "修改",
+        title = if (admin) str(Res.string.card_change_admin_pin) else str(Res.string.card_change_pin),
+        confirm = str(Res.string.action_change),
         enabled = old.isNotEmpty() && new.length >= min && new == confirm,
         onDismiss = onDismiss, onDone = onDone,
         run = { app.client.changeCardPin(which, old, new) },
     ) {
-        PasswordField(old, { old = it }, if (admin) "当前管理员 PIN" else "当前 PIN")
-        PasswordField(new, { new = it }, if (admin) "新管理员 PIN" else "新 PIN", isError = new.isNotEmpty() && new.length < min,
-            supporting = if (new.isNotEmpty() && new.length < min) "至少 $min 位" else null)
-        PasswordField(confirm, { confirm = it }, "确认新 PIN", isError = err == "两次输入不一致",
-            supporting = if (err == "两次输入不一致") err else null)
-        Hint(DEFAULT_PIN_HINT + if (admin) "" else " PIN 输错 3 次会被锁定。")
+        PasswordField(old, { old = it }, if (admin) str(Res.string.card_current_admin_pin) else str(Res.string.card_current_pin))
+        PasswordField(new, { new = it }, if (admin) str(Res.string.card_new_admin_pin) else str(Res.string.card_new_pin), isError = new.isNotEmpty() && new.length < min,
+            supporting = if (new.isNotEmpty() && new.length < min) str(Res.string.pin_min_length, min) else null)
+        PasswordField(confirm, { confirm = it }, str(Res.string.card_confirm_new_pin), isError = err == str(Res.string.pin_mismatch),
+            supporting = if (err == str(Res.string.pin_mismatch)) err else null)
+        Hint(DEFAULT_PIN_HINT + if (admin) "" else str(Res.string.card_pin_blocks_after))
     }
 }
 
@@ -162,23 +164,23 @@ fun UnblockPinDialog(hasResetCode: Boolean, onDismiss: () -> Unit, onDone: (Card
     var new by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     CardOpDialog(
-        title = "解锁 PIN",
-        confirm = "设置新 PIN",
+        title = str(Res.string.card_unblock_pin),
+        confirm = str(Res.string.card_set_new_pin),
         enabled = secret.isNotEmpty() && new.length >= 6 && new == confirm,
         onDismiss = onDismiss, onDone = onDone,
         run = { app.client.unblockCardPin(if (useReset) null else secret, if (useReset) secret else null, new) },
     ) {
-        Hint("用管理员 PIN 给卡设置一个新 PIN，剩余次数会恢复为 3 次。")
+        Hint(str(Res.string.card_unblock_text))
         if (hasResetCode) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(!useReset, { useReset = false; secret = "" }); Text("管理员 PIN")
-                RadioButton(useReset, { useReset = true; secret = "" }); Text("重置码")
+                RadioButton(!useReset, { useReset = false; secret = "" }); Text(str(Res.string.card_admin_pin))
+                RadioButton(useReset, { useReset = true; secret = "" }); Text(str(Res.string.card_reset_code))
             }
         }
-        PasswordField(secret, { secret = it }, if (useReset) "重置码" else "管理员 PIN")
-        PasswordField(new, { new = it }, "新 PIN", supporting = if (new.isNotEmpty() && new.length < 6) "至少 6 位" else null,
+        PasswordField(secret, { secret = it }, if (useReset) str(Res.string.card_reset_code) else str(Res.string.card_admin_pin))
+        PasswordField(new, { new = it }, str(Res.string.card_new_pin), supporting = if (new.isNotEmpty() && new.length < 6) str(Res.string.pin_min_6) else null,
             isError = new.isNotEmpty() && new.length < 6)
-        PasswordField(confirm, { confirm = it }, "确认新 PIN", isError = confirm.isNotEmpty() && confirm != new)
+        PasswordField(confirm, { confirm = it }, str(Res.string.card_confirm_new_pin), isError = confirm.isNotEmpty() && confirm != new)
     }
 }
 
@@ -190,39 +192,39 @@ fun ResetCardDialog(serial: String, adminRetries: Int, onDismiss: () -> Unit, on
     var admin by remember { mutableStateOf("") }
     var ack by remember { mutableStateOf(false) }
     CardOpDialog(
-        title = "恢复出厂设置？",
-        confirm = "清除智能卡",
+        title = str(Res.string.card_reset_title),
+        confirm = str(Res.string.card_reset_confirm),
         destructive = true,
         enabled = ack && (forgot || admin.isNotEmpty()),
         onDismiss = onDismiss, onDone = onDone,
         run = { app.client.resetCard(if (forgot) null else admin) },
     ) {
         Text(
-            "这会永久删除卡 $serial 上的 OpenPGP 密钥，并把 PIN 恢复为 123456、管理员 PIN 恢复为 12345678。" +
-                "只存在于这张卡上的私钥无法找回，用它们加密的文件也将无法解密。",
+            str(Res.string.card_reset_text, serial) +
+                str(Res.string.card_reset_lost_keys),
         )
-        Hint("只影响卡上的 OpenPGP 功能，不影响 FIDO、PIV 等其他功能。")
-        if (adminRetries > 0) CheckRow(forgot, { forgot = it; admin = "" }, "我忘记了管理员 PIN")
+        Hint(str(Res.string.card_reset_scope))
+        if (adminRetries > 0) CheckRow(forgot, { forgot = it; admin = "" }, str(Res.string.card_reset_forgot_admin))
         if (forgot) {
             Text(
-                "将故意输错管理员 PIN 直到它被锁定（剩余 $adminRetries 次），再清除卡片。" +
-                    "如果卡要求，用户 PIN 也会被锁定。一旦开始就无法撤销：即使中途失败，卡上的 OpenPGP 功能也会处于锁定状态，只能再次恢复出厂。",
+                str(Res.string.card_reset_forgot_text, adminRetries) +
+                    str(Res.string.card_reset_forgot_warning),
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
             )
-            if (app.nfcEnabled && !app.cardAttached) Hint("使用 NFC 时，请让卡片一直贴在手机上，直到完成。")
+            if (app.nfcEnabled && !app.cardAttached) Hint(str(Res.string.card_reset_nfc_hold))
         } else {
-            PasswordField(admin, { admin = it }, "管理员 PIN")
+            PasswordField(admin, { admin = it }, str(Res.string.card_admin_pin))
         }
-        CheckRow(ack, { ack = it }, "我明白卡上的密钥会被永久删除")
+        CheckRow(ack, { ack = it }, str(Res.string.card_reset_ack))
     }
 }
 
 private data class CardAlgo(val id: String, val title: String, val desc: String)
 
-private val cardAlgos = listOf(
-    CardAlgo("curve25519", "Curve25519（推荐）", "生成快，YubiKey 5.2.3 以上、Nitrokey 3 等支持"),
-    CardAlgo("rsa4096", "RSA 4096", "兼容老卡和老软件；卡上生成可能需要几分钟"),
-    CardAlgo("rsa2048", "RSA 2048", "最广泛支持，安全性较弱"),
+private val cardAlgos get() = listOf(
+    CardAlgo("curve25519", str(Res.string.card_algo_25519), str(Res.string.card_algo_25519_desc)),
+    CardAlgo("rsa4096", "RSA 4096", str(Res.string.card_algo_rsa4096_desc)),
+    CardAlgo("rsa2048", "RSA 2048", str(Res.string.card_algo_rsa2048_desc)),
 )
 
 @Composable
@@ -237,19 +239,19 @@ fun GenerateOnCardDialog(card: CardRead, onDismiss: () -> Unit, onDone: (CardKey
     var overwrite by remember { mutableStateOf(false) }
     val emailBad = email.isNotBlank() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())
     CardOpDialog(
-        title = "在卡上生成密钥",
-        confirm = "生成",
+        title = str(Res.string.card_generate_title),
+        confirm = str(Res.string.action_generate),
         enabled = (name.isNotBlank() || email.isNotBlank()) && !emailBad && admin.isNotEmpty() && pin.isNotEmpty() && (!hasKeys || overwrite),
         destructive = hasKeys,
         onDismiss = onDismiss, onDone = onDone,
         run = { app.client.generateOnCard(admin, pin, name.trim(), email.trim(), algo, 0, overwrite) },
     ) {
-        Hint("私钥在卡里生成，永远不会离开卡片，所以也无法备份。卡丢了或坏了，就只能用新密钥。")
-        OutlinedTextField(name, { name = it }, label = { Text("姓名") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        Hint(str(Res.string.card_generate_text))
+        OutlinedTextField(name, { name = it }, label = { Text(str(Res.string.field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-        OutlinedTextField(email, { email = it }, label = { Text("邮箱") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(email, { email = it }, label = { Text(str(Res.string.field_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             isError = emailBad, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-        Text("算法", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+        Text(str(Res.string.field_algorithm), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
         cardAlgos.forEach { a ->
             Row(Modifier.fillMaxWidth().clickable { algo = a.id }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(algo == a.id, { algo = a.id })
@@ -259,13 +261,13 @@ fun GenerateOnCardDialog(card: CardRead, onDismiss: () -> Unit, onDone: (CardKey
                 }
             }
         }
-        PasswordField(admin, { admin = it }, "管理员 PIN")
-        PasswordField(pin, { pin = it }, "PIN", supporting = "用于给新密钥做自签名")
+        PasswordField(admin, { admin = it }, str(Res.string.card_admin_pin))
+        PasswordField(pin, { pin = it }, "PIN", supporting = str(Res.string.card_pin_for_self_sig))
         Hint(DEFAULT_PIN_HINT)
         if (hasKeys) {
-            Text("这张卡上已经有密钥。生成新密钥会永久替换它们。", color = MaterialTheme.colorScheme.error,
+            Text(str(Res.string.card_generate_replace_warning), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            CheckRow(overwrite, { overwrite = it }, "替换卡上现有的密钥")
+            CheckRow(overwrite, { overwrite = it }, str(Res.string.card_replace_keys))
         }
     }
 }
@@ -280,24 +282,24 @@ fun MoveToCardDialog(key: KeyInfo, onDismiss: () -> Unit, onDone: (CardKeyResult
     var overwriteAsked by remember { mutableStateOf(false) }
     var overwrite by remember { mutableStateOf(false) }
     CardOpDialog(
-        title = "移到智能卡",
-        confirm = if (overwriteAsked) "替换并写入" else "写入卡片",
+        title = str(Res.string.card_move_title),
+        confirm = if (overwriteAsked) str(Res.string.card_move_replace) else str(Res.string.card_move_write),
         destructive = overwriteAsked,
         enabled = (!key.isProtected || pass.isNotEmpty()) && admin.isNotEmpty() && (!overwriteAsked || overwrite),
         onDismiss = onDismiss, onDone = onDone,
         run = { app.client.moveKeyToCard(key.fingerprint, pass, admin, deleteLocal, overwrite) },
         onError = { e -> if (e.code == "card_has_keys") { overwriteAsked = true; true } else false },
     ) {
-        Text("把 ${key.displayName} 的签名、加密和认证私钥写入插入的智能卡。之后签名和解密都需要这张卡和它的 PIN。")
-        if (key.isProtected) PasswordField(pass, { pass = it }, "密钥密码")
-        PasswordField(admin, { admin = it }, "卡的管理员 PIN")
+        Text(str(Res.string.card_move_text, key.displayName))
+        if (key.isProtected) PasswordField(pass, { pass = it }, str(Res.string.field_key_passphrase))
+        PasswordField(admin, { admin = it }, str(Res.string.card_admin_pin_of_card))
         Hint(DEFAULT_PIN_HINT)
-        CheckRow(deleteLocal, { deleteLocal = it }, "写入后删除本机上的私钥")
-        if (deleteLocal) Hint("删除前请先「备份私钥」。删除后，丢失这张卡就无法再解密。")
+        CheckRow(deleteLocal, { deleteLocal = it }, str(Res.string.card_move_delete_local))
+        if (deleteLocal) Hint(str(Res.string.card_move_delete_hint))
         if (overwriteAsked) {
-            Text("这张卡上已经有密钥，继续会永久替换它们。", color = MaterialTheme.colorScheme.error,
+            Text(str(Res.string.card_move_replace_warning), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            CheckRow(overwrite, { overwrite = it }, "替换卡上现有的密钥")
+            CheckRow(overwrite, { overwrite = it }, str(Res.string.card_replace_keys))
         }
         Spacer4()
     }

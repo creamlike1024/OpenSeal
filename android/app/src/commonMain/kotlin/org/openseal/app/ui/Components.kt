@@ -2,6 +2,8 @@
 
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -109,10 +111,10 @@ fun SmallBadge(text: String, color: Color = MaterialTheme.colorScheme.secondaryC
 @Composable
 fun KeyStatusBadges(key: KeyInfo) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (key.revoked) SmallBadge("已吊销", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        else if (key.expired) SmallBadge("已过期", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        if (key.hasSecret) SmallBadge("私钥", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        if (key.subkeys.any { it.onCard }) SmallBadge("智能卡")
+        if (key.revoked) SmallBadge(str(Res.string.badge_revoked), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        else if (key.expired) SmallBadge(str(Res.string.badge_expired), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        if (key.hasSecret) SmallBadge(str(Res.string.badge_secret), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        if (key.subkeys.any { it.onCard }) SmallBadge(str(Res.string.tab_card))
         if (key.version == 6) SmallBadge("v6")
     }
 }
@@ -188,11 +190,11 @@ fun InputPicker(
             SegmentedButton(
                 selected = !state.textMode, onClick = { state.textMode = false; onChanged() },
                 shape = SegmentedButtonDefaults.itemShape(0, 2),
-            ) { Text("文件") }
+            ) { Text(str(Res.string.input_file)) }
             SegmentedButton(
                 selected = state.textMode, onClick = { state.textMode = true; onChanged() },
                 shape = SegmentedButtonDefaults.itemShape(1, 2),
-            ) { Text("文本") }
+            ) { Text(str(Res.string.input_text)) }
         }
         if (state.textMode) {
             OutlinedTextField(
@@ -204,8 +206,8 @@ fun InputPicker(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 trailingIcon = {
                     IconButton(onClick = {
-                        app.platform.readClipboard()?.let { state.text = it; onChanged() } ?: app.toast("剪贴板为空")
-                    }) { Icon(AppIcons.ContentPaste, "粘贴") }
+                        app.platform.readClipboard()?.let { state.text = it; onChanged() } ?: app.toast(str(Res.string.msg_clipboard_empty))
+                    }) { Icon(AppIcons.ContentPaste, str(Res.string.action_paste)) }
                 },
             )
         } else {
@@ -217,7 +219,7 @@ fun InputPicker(
 }
 
 @Composable
-fun FileCard(file: FileRef?, emptyText: String = "选择文件", onPick: () -> Unit) {
+fun FileCard(file: FileRef?, emptyText: String = str(Res.string.input_choose_file), onPick: () -> Unit) {
     val app = LocalApp.current
     OutlinedCard(onClick = onPick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -226,7 +228,7 @@ fun FileCard(file: FileRef?, emptyText: String = "选择文件", onPick: () -> U
             Column(Modifier.weight(1f)) {
                 if (file == null) {
                     Text(emptyText, style = MaterialTheme.typography.titleMedium)
-                    Text("点按以浏览", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(str(Res.string.input_tap_to_browse), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(file.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     file.size?.let {
@@ -234,7 +236,7 @@ fun FileCard(file: FileRef?, emptyText: String = "选择文件", onPick: () -> U
                     }
                 }
             }
-            if (file != null) TextButton(onClick = onPick) { Text("更换") }
+            if (file != null) TextButton(onClick = onPick) { Text(str(Res.string.action_change_file)) }
         }
     }
 }
@@ -251,7 +253,7 @@ fun BusyButton(text: String, busy: Boolean, enabled: Boolean, onClick: () -> Uni
         if (busy) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(12.dp))
-            Text("处理中…")
+            Text(str(Res.string.msg_working))
         } else Text(text)
     }
 }
@@ -272,12 +274,12 @@ fun OutputTextCard(title: String, text: String, sensitive: Boolean = false) {
                 )
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { app.platform.copyToClipboard(title, text, sensitive); app.toast("已复制") }) {
-                    Icon(AppIcons.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("复制")
+                FilledTonalButton(onClick = { app.platform.copyToClipboard(title, text, sensitive); app.toast(str(Res.string.msg_copied)) }) {
+                    Icon(AppIcons.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(str(Res.string.action_copy))
                 }
                 if (!sensitive) {
                     TextButton(onClick = { app.platform.shareText(text, title) }) {
-                        Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("分享")
+                        Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(str(Res.string.action_share))
                     }
                 }
             }
@@ -286,7 +288,7 @@ fun OutputTextCard(title: String, text: String, sensitive: Boolean = false) {
 }
 
 @Composable
-fun SavedFileCard(ref: FileRef, message: String = "已保存") {
+fun SavedFileCard(ref: FileRef, message: String = str(Res.string.msg_saved)) {
     val app = LocalApp.current
     Card(
         Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -300,7 +302,7 @@ fun SavedFileCard(ref: FileRef, message: String = "已保存") {
                 Text(ref.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             IconButton(onClick = { app.platform.shareFile(ref) }) {
-                Icon(Icons.Outlined.Share, "分享", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(Icons.Outlined.Share, str(Res.string.action_share), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
     }
@@ -310,10 +312,10 @@ fun SavedFileCard(ref: FileRef, message: String = "已保存") {
 fun SignatureCard(sig: SigResult) {
     val app = LocalApp.current
     val (icon: ImageVector, title: String, bg: Color, fg: Color) = when (sig.status) {
-        "valid" -> Quad(AppIcons.TaskAlt, "签名有效", StatusColors.goodContainer(), StatusColors.good())
-        "unknown_key" -> Quad(AppIcons.HelpOutline, "无法验证：没有签名者的公钥", StatusColors.warnContainer(), StatusColors.warn())
-        "not_signed" -> Quad(AppIcons.Remove, "未签名", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        else -> Quad(AppIcons.ErrorOutline, "签名无效！内容可能被篡改", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        "valid" -> Quad(AppIcons.TaskAlt, str(Res.string.sig_valid), StatusColors.goodContainer(), StatusColors.good())
+        "unknown_key" -> Quad(AppIcons.HelpOutline, str(Res.string.sig_unknown_key), StatusColors.warnContainer(), StatusColors.warn())
+        "not_signed" -> Quad(AppIcons.Remove, str(Res.string.sig_not_signed), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        else -> Quad(AppIcons.ErrorOutline, str(Res.string.sig_bad), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
     }
     Card(Modifier.fillMaxWidth().padding(top = 16.dp), colors = CardDefaults.cardColors(containerColor = bg)) {
         Row(Modifier.padding(16.dp)) {
@@ -322,14 +324,14 @@ fun SignatureCard(sig: SigResult) {
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = fg, fontWeight = FontWeight.SemiBold)
                 when (sig.status) {
-                    "valid", "bad" -> sig.userId?.let { Text("签名者：$it", style = MaterialTheme.typography.bodyMedium) }
-                    "unknown_key" -> Text("导入密钥 ID 为 ${sig.signerKeyId ?: "?"} 的公钥后可以验证", style = MaterialTheme.typography.bodyMedium)
+                    "valid", "bad" -> sig.userId?.let { Text(str(Res.string.sig_signer, it), style = MaterialTheme.typography.bodyMedium) }
+                    "unknown_key" -> Text(str(Res.string.sig_import_to_verify, sig.signerKeyId ?: "?"), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (sig.status != "not_signed") {
                     sig.fingerprint?.let {
                         Text(formatFingerprint(it), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
-                    } ?: sig.signerKeyId?.let { Text("密钥 ID：$it", style = MaterialTheme.typography.bodySmall) }
-                    if (sig.created > 0) Text("签名时间：${app.platform.formatDateTime(sig.created)}", style = MaterialTheme.typography.bodySmall)
+                    } ?: sig.signerKeyId?.let { Text(str(Res.string.sig_key_id, it), style = MaterialTheme.typography.bodySmall) }
+                    if (sig.created > 0) Text(str(Res.string.sig_time, app.platform.formatDateTime(sig.created)), style = MaterialTheme.typography.bodySmall)
                 }
                 if (sig.status == "bad" && sig.message != null) {
                     Text(sig.message, style = MaterialTheme.typography.bodySmall)
@@ -357,7 +359,7 @@ fun PasswordField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
-                Icon(if (visible) AppIcons.VisibilityOff else AppIcons.Visibility, if (visible) "隐藏" else "显示")
+                Icon(if (visible) AppIcons.VisibilityOff else AppIcons.Visibility, if (visible) str(Res.string.action_hide) else str(Res.string.action_show))
             }
         },
     )
@@ -383,17 +385,17 @@ fun PassphraseDialog(key: KeyInfo, purpose: String, onDismiss: () -> Unit, onUnl
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(AppIcons.Key, null) },
-        title = { Text("输入密码") },
+        title = { Text(str(Res.string.passphrase_title)) },
         text = {
             Column {
-                Text("${purpose}需要解锁私钥：", style = MaterialTheme.typography.bodyMedium)
+                Text(str(Res.string.passphrase_purpose, purpose), style = MaterialTheme.typography.bodyMedium)
                 Text(key.displayName + (key.email.takeIf { it.isNotBlank() }?.let { " <$it>" } ?: ""), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.padding(top = 12.dp))
-                PasswordField(pass, { pass = it; error = null }, "密码", isError = error != null, supporting = error)
+                PasswordField(pass, { pass = it; error = null }, str(Res.string.field_passphrase), isError = error != null, supporting = error)
             }
         },
-        confirmButton = { TextButton(onClick = ::submit, enabled = !busy && pass.isNotEmpty()) { Text(if (busy) "验证中…" else "解锁") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = ::submit, enabled = !busy && pass.isNotEmpty()) { Text(if (busy) str(Res.string.passphrase_checking) else str(Res.string.action_unlock)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
@@ -408,7 +410,7 @@ fun TextPromptDialog(title: String, label: String, confirm: String, password: Bo
             else OutlinedTextField(v, { v = it }, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = { TextButton(onClick = { onConfirm(v) }, enabled = v.isNotEmpty()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }
 
@@ -429,11 +431,11 @@ fun KeyPickerSheet(
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 if (multi) TextButton(onClick = { onDone(sel.toSet()) }) {
-                    Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(4.dp)); Text("完成 (${sel.size})")
+                    Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(4.dp)); Text(str(Res.string.picker_done, sel.size))
                 }
             }
             if (keys.isEmpty()) {
-                Text("没有可用的密钥", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(str(Res.string.picker_no_keys), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(keys, key = { it.fingerprint }) { k ->
@@ -465,6 +467,6 @@ fun ConfirmDialog(
                 Text(confirm, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }

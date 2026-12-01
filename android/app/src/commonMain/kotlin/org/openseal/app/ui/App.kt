@@ -2,6 +2,8 @@
 
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,10 +87,10 @@ import org.openseal.app.core.Input
 
 private data class Tab(val route: Any, val label: String, val icon: ImageVector)
 
-private val tabs = listOf(
-    Tab(ToolsRoute, "工具", Icons.Outlined.Build),
-    Tab(KeysRoute, "密钥", AppIcons.VpnKey),
-    Tab(CardRoute, "智能卡", AppIcons.SdCard),
+private val tabs get() = listOf(
+    Tab(ToolsRoute, str(Res.string.tab_tools), Icons.Outlined.Build),
+    Tab(KeysRoute, str(Res.string.tab_keys), AppIcons.VpnKey),
+    Tab(CardRoute, str(Res.string.tab_card), AppIcons.SdCard),
 )
 
 /** What to do with an input that is neither encrypted nor signed. */
@@ -151,15 +153,15 @@ fun App(app: AppState) {
             when (val p = prompt) {
                 is Prompt.Plain -> AlertDialog(
                     onDismissRequest = { prompt = null },
-                    title = { Text("要对它做什么？") },
-                    text = { Text("这不是加密或签名过的 OpenPGP 数据。") },
+                    title = { Text(str(Res.string.route_prompt_title)) },
+                    text = { Text(str(Res.string.route_prompt_text)) },
                     confirmButton = {
-                        TextButton(onClick = { prompt = null; app.pendingInput = p.input; nav.navigate(EncryptRoute) }) { Text("加密") }
+                        TextButton(onClick = { prompt = null; app.pendingInput = p.input; nav.navigate(EncryptRoute) }) { Text(str(Res.string.action_encrypt)) }
                     },
                     dismissButton = {
                         Row {
-                            TextButton(onClick = { prompt = null; app.pendingInput = p.input; nav.navigate(SignRoute) }) { Text("签名") }
-                            TextButton(onClick = { prompt = null }) { Text("取消") }
+                            TextButton(onClick = { prompt = null; app.pendingInput = p.input; nav.navigate(SignRoute) }) { Text(str(Res.string.action_sign)) }
+                            TextButton(onClick = { prompt = null }) { Text(str(Res.string.action_cancel)) }
                         }
                     },
                 )
@@ -213,7 +215,7 @@ fun ScreenScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, str(Res.string.action_back)) }
                 },
                 actions = { actions() },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -251,9 +253,9 @@ private fun ToolsScreen(nav: NavController, router: InputRouter) {
                     Icon(AppIcons.InsertDriveFile, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.width(16.dp))
                     Column {
-                        Text("打开文件", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(str(Res.string.tools_open_file), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(
-                            "自动识别：解密、验证签名或导入密钥",
+                            str(Res.string.tools_open_file_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -261,39 +263,39 @@ private fun ToolsScreen(nav: NavController, router: InputRouter) {
                 }
             }
 
-            SectionTitle("操作")
+            SectionTitle(str(Res.string.tools_actions))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionTile("加密", "给收件人或用密码", Icons.Outlined.Lock, Modifier.weight(1f)) { nav.navigate(EncryptRoute) }
-                ActionTile("解密", "文件或文本", AppIcons.LockOpen, Modifier.weight(1f)) { nav.navigate(DecryptRoute) }
+                ActionTile(str(Res.string.action_encrypt), str(Res.string.tools_encrypt_hint), Icons.Outlined.Lock, Modifier.weight(1f)) { nav.navigate(EncryptRoute) }
+                ActionTile(str(Res.string.action_decrypt), str(Res.string.tools_decrypt_hint), AppIcons.LockOpen, Modifier.weight(1f)) { nav.navigate(DecryptRoute) }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionTile("签名", "证明出自你手", Icons.Outlined.Edit, Modifier.weight(1f)) { nav.navigate(SignRoute) }
-                ActionTile("验证", "检查签名", AppIcons.Verified, Modifier.weight(1f)) { nav.navigate(VerifyRoute) }
+                ActionTile(str(Res.string.action_sign), str(Res.string.tools_sign_hint), Icons.Outlined.Edit, Modifier.weight(1f)) { nav.navigate(SignRoute) }
+                ActionTile(str(Res.string.action_verify), str(Res.string.tools_verify_hint), AppIcons.Verified, Modifier.weight(1f)) { nav.navigate(VerifyRoute) }
             }
 
             if (app.keysLoaded && keys.none { it.isOwn }) {
-                SectionTitle("开始使用")
+                SectionTitle(str(Res.string.tools_get_started))
                 Card(Modifier.fillMaxWidth()) {
                     ListItem(
                         leadingContent = { Icon(AppIcons.Key, null) },
-                        headlineContent = { Text("你还没有自己的密钥") },
-                        supportingContent = { Text("创建一个密钥用于签名和接收加密文件，或从其他设备导入。") },
+                        headlineContent = { Text(str(Res.string.tools_no_key_title)) },
+                        supportingContent = { Text(str(Res.string.tools_no_key_text)) },
                         colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     )
                     Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { nav.navigate(CreateKeyRoute) }) { Text("创建密钥") }
-                        TextButton(onClick = { nav.goTab(KeysRoute) }) { Text("导入") }
+                        FilledTonalButton(onClick = { nav.navigate(CreateKeyRoute) }) { Text(str(Res.string.action_create_key)) }
+                        TextButton(onClick = { nav.goTab(KeysRoute) }) { Text(str(Res.string.action_import)) }
                     }
                 }
             }
 
-            SectionTitle("其他应用")
+            SectionTitle(str(Res.string.tools_other_apps))
             Card(onClick = { nav.navigate(ApiAppsRoute) }, modifier = Modifier.fillMaxWidth()) {
                 ListItem(
                     leadingContent = { Icon(Icons.Outlined.Share, null) },
-                    headlineContent = { Text("已授权的应用") },
-                    supportingContent = { Text("邮件、密码管理等应用可以通过 OpenSeal 加密、解密和签名") },
+                    headlineContent = { Text(str(Res.string.api_apps_title)) },
+                    supportingContent = { Text(str(Res.string.tools_other_apps_hint)) },
                     colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 )
             }
@@ -324,20 +326,20 @@ internal fun NfcPrompt() {
     AlertDialog(
         onDismissRequest = {},
         icon = { Icon(AppIcons.SdCard, null) },
-        title = { Text(if (st == org.openseal.app.NfcState.WAITING) "贴近智能卡" else "正在读取智能卡") },
+        title = { Text(if (st == org.openseal.app.NfcState.WAITING) str(Res.string.nfc_hold_title) else str(Res.string.nfc_reading_title)) },
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                 Spacer(Modifier.width(16.dp))
                 Text(
-                    if (st == org.openseal.app.NfcState.WAITING) "请把智能卡贴在手机背面的 NFC 区域。"
-                    else "请保持卡片不动，直到完成。如果卡在闪烁，请触摸它。",
+                    if (st == org.openseal.app.NfcState.WAITING) str(Res.string.nfc_hold_text)
+                    else str(Res.string.nfc_reading_text),
                 )
             }
         },
         confirmButton = {},
         dismissButton = {
-            if (st == org.openseal.app.NfcState.WAITING) TextButton(onClick = { app.cancelNfc?.invoke() }) { Text("取消") }
+            if (st == org.openseal.app.NfcState.WAITING) TextButton(onClick = { app.cancelNfc?.invoke() }) { Text(str(Res.string.action_cancel)) }
         },
     )
 }

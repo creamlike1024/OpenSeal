@@ -1,5 +1,7 @@
 package org.openseal.app.api
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -110,15 +112,15 @@ class ApiActivity : ComponentActivity() {
     private fun Permission(label: String) {
         AlertDialog(
             onDismissRequest = ::cancel,
-            title = { Text("允许「$label」使用 OpenSeal？") },
+            title = { Text(str(Res.string.api_allow_title, label)) },
             text = {
                 Column {
-                    Text("它将可以：", style = MaterialTheme.typography.bodyMedium)
-                    Text("· 用你的公钥列表加密、验证签名", style = MaterialTheme.typography.bodyMedium)
-                    Text("· 请求用你的私钥签名和解密", style = MaterialTheme.typography.bodyMedium)
+                    Text(str(Res.string.api_allow_can), style = MaterialTheme.typography.bodyMedium)
+                    Text(str(Res.string.api_allow_encrypt_verify), style = MaterialTheme.typography.bodyMedium)
+                    Text(str(Res.string.api_allow_sign_decrypt), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "使用私钥前会询问密码或智能卡 PIN；解锁后的密码会在 10 分钟内免输入。可以在 OpenSeal 的「已授权的应用」里撤销。",
+                        str(Res.string.api_allow_note),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -126,9 +128,9 @@ class ApiActivity : ComponentActivity() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { ApiPermissions(this).allow(caller); ok() }) { Text("允许") }
+                TextButton(onClick = { ApiPermissions(this).allow(caller); ok() }) { Text(str(Res.string.action_allow)) }
             },
-            dismissButton = { TextButton(onClick = ::cancel) { Text("拒绝") } },
+            dismissButton = { TextButton(onClick = ::cancel) { Text(str(Res.string.action_deny)) } },
         )
     }
 
@@ -148,7 +150,7 @@ class ApiActivity : ComponentActivity() {
                 cancel()
                 return@LaunchedEffect
             }
-            val purpose = "「$label」"
+            val purpose = str(Res.string.api_purpose_app, label)
             if (card) {
                 unlocker.start(k, UnlockKind.CARD, purpose) { u ->
                     val input = core.requestFile(hash!!)
@@ -182,14 +184,14 @@ class ApiActivity : ComponentActivity() {
         val signers = keys.filter { it.isOwn && it.usable && it.canSign }
         if (!state.keysLoaded) return
         if (signers.isEmpty()) {
-            NoKeys("还没有可以签名的密钥", "请先在 OpenSeal 里创建或导入你的密钥。")
+            NoKeys(str(Res.string.api_no_signing_key), str(Res.string.api_create_key_first))
             return
         }
         val pre = data.getLongExtra(Api.EXTRA_PRESELECT_KEY_ID, 0L).takeIf { it != 0L }?.let(::keyIdHex)
         val want = data.getStringExtra(Api.EXTRA_USER_ID)?.let(::emailOf)
         val selected = signers.firstOrNull { it.keyId == pre }
             ?: signers.firstOrNull { k -> want != null && k.userIds.any { it.email.equals(want, true) } }
-        KeyPickerSheet("「$label」使用哪个密钥签名？", signers, setOfNotNull(selected?.fingerprint), multi = false, onDismiss = ::cancel) { s ->
+        KeyPickerSheet(str(Res.string.api_pick_sign_key, label), signers, setOfNotNull(selected?.fingerprint), multi = false, onDismiss = ::cancel) { s ->
             val k = signers.firstOrNull { it.fingerprint in s } ?: return@KeyPickerSheet cancel()
             ok(Intent(data).putExtra(Api.EXTRA_SIGN_KEY_ID, keyIdLong(k.keyId)))
         }
@@ -210,7 +212,7 @@ class ApiActivity : ComponentActivity() {
             if (k == null) missing += email else found += k.fingerprint
         }
         candidates.filter { it.keyId in ids }.forEach { found += it.fingerprint }
-        val title = if (missing.isEmpty()) "选择收件人的密钥" else "没有找到 ${missing.joinToString("、")} 的公钥，请选择"
+        val title = if (missing.isEmpty()) str(Res.string.api_pick_recipient_keys) else str(Res.string.api_missing_keys, missing.joinToString(str(Res.string.list_separator)))
         KeyPickerSheet(title, candidates, found, multi = true, onDismiss = ::cancel) { s ->
             val chosen = candidates.filter { it.fingerprint in s }
             if (chosen.isEmpty()) return@KeyPickerSheet cancel()
@@ -224,7 +226,7 @@ class ApiActivity : ComponentActivity() {
             onDismissRequest = ::cancel,
             title = { Text(title, fontWeight = FontWeight.SemiBold) },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = ::cancel) { Text("好") } },
+            confirmButton = { TextButton(onClick = ::cancel) { Text(str(Res.string.action_ok)) } },
         )
     }
 

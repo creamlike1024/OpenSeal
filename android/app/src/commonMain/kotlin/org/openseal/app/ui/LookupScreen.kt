@@ -1,5 +1,7 @@
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,7 +61,7 @@ fun LookupScreen(nav: NavController, initial: String) {
     val updating = initial.isNotEmpty()
 
     fun search() {
-        val q = KeyLookup.parse(query) ?: run { error = "请输入邮箱地址、完整指纹或 16 位密钥 ID"; return }
+        val q = KeyLookup.parse(query) ?: run { error = str(Res.string.lookup_bad_query); return }
         val withEmails = if (q is KeyLookup.Query.Fingerprint) {
             q.copy(emails = app.key(q.hex)?.userIds.orEmpty().filter { !it.revoked }.map { it.email }.filter { it.isNotBlank() })
         } else q
@@ -79,7 +81,7 @@ fun LookupScreen(nav: NavController, initial: String) {
             runCatching { app.client.importKeys(Input.Data(hit.data), listOf(r.key.fingerprint)) }
                 .onSuccess { done ->
                     app.refreshKeys()
-                    app.toast(if (done.firstOrNull()?.status == "new") "已导入 ${r.key.displayName}" else "已更新 ${r.key.displayName}")
+                    app.toast(if (done.firstOrNull()?.status == "new") str(Res.string.msg_imported, r.key.displayName) else str(Res.string.msg_updated, r.key.displayName))
                     // Show the key as it is now.
                     results = results?.map { a ->
                         if (a.hit !== hit) a else a.copy(hit = hit.copy(keys = hit.keys.map {
@@ -93,33 +95,33 @@ fun LookupScreen(nav: NavController, initial: String) {
 
     LaunchedEffect(Unit) { if (updating) search() }
 
-    ScreenScaffold(if (updating) "从网络更新密钥" else "在线查找公钥", onBack = { nav.popBackStack() }) { pad ->
+    ScreenScaffold(if (updating) str(Res.string.lookup_update_title) else str(Res.string.lookup_title), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
             OutlinedTextField(
                 query, { query = it; error = null },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                label = { Text("邮箱、指纹或密钥 ID") },
+                label = { Text(str(Res.string.lookup_field)) },
                 singleLine = true,
                 isError = error != null,
                 supportingText = error?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { search() }),
-                trailingIcon = { IconButton(onClick = ::search, enabled = !busy) { Icon(Icons.Outlined.Search, "查找") } },
+                trailingIcon = { IconButton(onClick = ::search, enabled = !busy) { Icon(Icons.Outlined.Search, str(Res.string.action_search)) } },
             )
             Text(
-                "按邮箱查找时，会向该邮箱所在的域名（Web Key Directory）和 keys.openpgp.org 询问这个地址；" +
-                    "按指纹或密钥 ID 查找只询问 keys.openpgp.org。找到的密钥要你确认后才会导入。",
+                str(Res.string.lookup_privacy_email) +
+                    str(Res.string.lookup_privacy_fpr),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (busy) Row(Modifier.padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(12.dp))
-                Text("正在查找…")
+                Text(str(Res.string.lookup_searching))
             }
             results?.let { list ->
                 if (list.none { it.hit != null }) {
                     Text(
-                        "没有找到公钥。" + list.mapNotNull { a -> a.error?.let { "${a.source.label}：$it" } }.joinToString("；"),
+                        str(Res.string.lookup_nothing) + list.mapNotNull { a -> a.error?.let { str(Res.string.lookup_attempt_error, a.source.label, it) } }.joinToString(str(Res.string.lookup_error_separator)),
                         Modifier.padding(top = 24.dp),
                     )
                 }
@@ -132,7 +134,7 @@ fun LookupScreen(nav: NavController, initial: String) {
 @Composable
 private fun AttemptCard(a: LookupAttempt, onImport: (LookupHit, ImportResult) -> Unit) {
     val hit = a.hit ?: return
-    SectionTitle("来自 ${a.source.label}")
+    SectionTitle(str(Res.string.lookup_from, a.source.label))
     hit.keys.forEach { r ->
         Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             Column {
@@ -147,9 +149,9 @@ private fun AttemptCard(a: LookupAttempt, onImport: (LookupHit, ImportResult) ->
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     when (r.status) {
-                        "new" -> FilledTonalButton(onClick = { onImport(hit, r) }) { Text("导入") }
-                        "updated", "secret_added" -> FilledTonalButton(onClick = { onImport(hit, r) }) { Text("更新") }
-                        else -> Text("已是最新", style = MaterialTheme.typography.labelLarge)
+                        "new" -> FilledTonalButton(onClick = { onImport(hit, r) }) { Text(str(Res.string.action_import)) }
+                        "updated", "secret_added" -> FilledTonalButton(onClick = { onImport(hit, r) }) { Text(str(Res.string.action_update)) }
+                        else -> Text(str(Res.string.lookup_up_to_date), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package org.openseal.app
 
+import org.openseal.app.res.*
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,40 +121,40 @@ val LocalApp = staticCompositionLocalOf<AppState> { error("no AppState") }
 /** A user-facing message for an error from the core or the platform. */
 fun errorText(t: Throwable): String = when (t) {
     is SealException -> when (t.code) {
-        "bad_passphrase" -> "密码错误"
-        "key_not_found" -> "找不到该密钥"
-        "no_secret" -> "该密钥没有可用的私钥"
-        "no_keys" -> "没有找到 OpenPGP 密钥"
-        "no_recipients" -> "请至少选择一个收件人或设置密码"
-        "no_decrypt_key" -> "没有可以解密此消息的私钥或密码"
-        "corrupt" -> "数据已损坏或被篡改，已丢弃输出"
-        "too_large" -> "内容太大，无法用此方式处理"
-        "invalid_input" -> "无法识别的输入：${t.message}"
-        "no_card" -> "未检测到智能卡，请插入后再试"
-        "usb_denied" -> "没有获得访问 USB 设备的权限"
-        "wrong_pin" -> t.retries?.takeIf { it >= 0 }?.let { "PIN 错误，还剩 $it 次机会" } ?: "PIN 错误"
-        "pin_blocked" -> "PIN 已锁定，需要用重置码或管理员 PIN 解锁"
-        "pin_required" -> "智能卡需要 PIN"
-        "wrong_card" -> "插入的不是这个密钥所在的智能卡"
-        "not_on_card" -> "这张智能卡上没有该密钥"
-        "card_removed" -> "智能卡被拔出了"
-        "card_busy" -> "智能卡正被其他应用使用"
-        "card_timeout" -> "智能卡没有响应。如果它在闪烁，请触摸它"
-        "no_openpgp" -> "这张卡上没有 OpenPGP 应用"
-        "no_ccid" -> "这个 USB 设备不是智能卡读卡器"
-        "card_unsupported" -> "此平台不支持智能卡"
-        "card_error" -> "智能卡出错：${t.message}"
-        "nfc_disabled" -> "NFC 已关闭，请在系统设置中打开，或通过 USB 连接智能卡"
-        "nfc_lost" -> "卡片离开了感应区，请贴紧后重试"
-        "nfc_cancelled" -> "已取消"
-        "cancelled" -> "已取消。如果智能卡还在闪烁，它会在约 15 秒后自行停止；这期间触摸它不会产生任何被使用的签名"
-        "wrong_admin_pin" -> t.retries?.takeIf { it >= 0 }?.let { "管理员 PIN 错误，还剩 $it 次机会" } ?: "管理员 PIN 错误"
-        "wrong_reset_code" -> t.retries?.takeIf { it >= 0 }?.let { "重置码错误，还剩 $it 次机会" } ?: "重置码错误"
-        "pin_too_short" -> "新 PIN 太短：PIN 至少 6 位，管理员 PIN 至少 8 位"
-        "card_has_keys" -> "卡上已经有密钥"
-        "card_unsupported_key" -> "这个密钥的算法不能放到智能卡上"
-        "kdf_unsupported" -> "这张卡启用了 PIN 哈希（KDF），暂不支持"
-        else -> t.message ?: "未知错误"
+        "bad_passphrase" -> str(Res.string.error_bad_passphrase)
+        "key_not_found" -> str(Res.string.error_key_not_found)
+        "no_secret" -> str(Res.string.error_no_secret)
+        "no_keys" -> str(Res.string.error_no_keys)
+        "no_recipients" -> str(Res.string.error_no_recipients)
+        "no_decrypt_key" -> str(Res.string.error_no_decrypt_key)
+        "corrupt" -> str(Res.string.error_corrupt)
+        "too_large" -> str(Res.string.error_too_large)
+        "invalid_input" -> str(Res.string.error_invalid_input, t.message)
+        "no_card" -> str(Res.string.error_no_card)
+        "usb_denied" -> str(Res.string.error_usb_denied)
+        "wrong_pin" -> t.retries?.takeIf { it >= 0 }?.let { str(Res.string.error_wrong_pin_retries, it) } ?: str(Res.string.error_wrong_pin)
+        "pin_blocked" -> str(Res.string.error_pin_blocked)
+        "pin_required" -> str(Res.string.error_pin_required)
+        "wrong_card" -> str(Res.string.error_wrong_card)
+        "not_on_card" -> str(Res.string.error_not_on_card)
+        "card_removed" -> str(Res.string.error_card_removed)
+        "card_busy" -> str(Res.string.error_card_busy)
+        "card_timeout" -> str(Res.string.error_card_timeout)
+        "no_openpgp" -> str(Res.string.error_no_openpgp)
+        "no_ccid" -> str(Res.string.error_no_ccid)
+        "card_unsupported" -> str(Res.string.error_card_unsupported)
+        "card_error" -> str(Res.string.error_card_error, t.message)
+        "nfc_disabled" -> str(Res.string.error_nfc_disabled)
+        "nfc_lost" -> str(Res.string.error_nfc_lost)
+        "nfc_cancelled" -> str(Res.string.msg_cancelled)
+        "cancelled" -> str(Res.string.error_cancelled_card)
+        "wrong_admin_pin" -> t.retries?.takeIf { it >= 0 }?.let { str(Res.string.error_wrong_admin_pin_retries, it) } ?: str(Res.string.error_wrong_admin_pin)
+        "wrong_reset_code" -> t.retries?.takeIf { it >= 0 }?.let { str(Res.string.error_wrong_reset_code_retries, it) } ?: str(Res.string.error_wrong_reset_code)
+        "pin_too_short" -> str(Res.string.error_pin_too_short)
+        "card_has_keys" -> str(Res.string.error_card_has_keys)
+        "card_unsupported_key" -> str(Res.string.error_card_unsupported_key)
+        "kdf_unsupported" -> str(Res.string.error_kdf_unsupported)
+        else -> t.message ?: str(Res.string.error_unknown)
     }
     else -> t.message ?: t.toString()
 }

@@ -1,5 +1,6 @@
 package org.openseal.app
 
+import org.openseal.app.res.*
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -26,13 +27,13 @@ import java.util.Date
 class AndroidFiles(private val context: Context) : FileAccess {
     override fun openRead(ref: FileRef): Int =
         context.contentResolver.openFileDescriptor(Uri.parse(ref.uri), "r")?.detachFd()
-            ?: error("无法打开 ${ref.name}")
+            ?: error(str(Res.string.error_cannot_open, ref.name))
 
     override fun openWrite(ref: FileRef): Int {
         val uri = Uri.parse(ref.uri)
         val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "wt") }.getOrNull()
             ?: context.contentResolver.openFileDescriptor(uri, "w")
-        return pfd?.detachFd() ?: error("无法写入 ${ref.name}")
+        return pfd?.detachFd() ?: error(str(Res.string.error_cannot_write, ref.name))
     }
 
     override fun delete(ref: FileRef): Boolean =
@@ -91,7 +92,7 @@ class AndroidPlatform(private val activity: ComponentActivity, val files: Androi
 
     override suspend fun writeText(ref: FileRef, text: String) = withContext(Dispatchers.IO) {
         activity.contentResolver.openOutputStream(Uri.parse(ref.uri), "wt")?.use { it.write(text.toByteArray()) }
-            ?: error("无法写入 ${ref.name}")
+            ?: error(str(Res.string.error_cannot_write, ref.name))
     }
 
     override fun shareText(text: String, subject: String) {

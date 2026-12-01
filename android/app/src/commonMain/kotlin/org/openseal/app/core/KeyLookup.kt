@@ -1,9 +1,15 @@
 package org.openseal.app.core
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import org.openseal.app.Platform
 
 /** Where a key was found. */
-enum class KeySource(val label: String) { WKD("邮箱域名（WKD）"), KEYS_OPENPGP_ORG("keys.openpgp.org") }
+enum class KeySource {
+    WKD, KEYS_OPENPGP_ORG;
+
+    val label: String get() = if (this == WKD) str(Res.string.lookup_source_wkd) else "keys.openpgp.org"
+}
 
 /** Keys downloaded from one source, as importing them would change the store. */
 data class LookupHit(val source: KeySource, val data: ByteArray, val keys: List<ImportResult>)
@@ -105,12 +111,12 @@ class KeyLookup(private val platform: Platform, private val client: SealClient) 
         for (url in urls) {
             val r = platform.httpGet(url)
             when {
-                r == null -> { error = "无法连接"; continue }
+                r == null -> { error = str(Res.string.lookup_unreachable); continue }
                 r.status == 404 -> { error = null; continue }
-                r.status !in 200..299 -> { error = "服务器返回 ${r.status}"; continue }
+                r.status !in 200..299 -> { error = str(Res.string.lookup_server_status, r.status); continue }
             }
             val keys = runCatching { client.previewKeys(Input.Data(r!!.body)) }.getOrElse {
-                error = "返回的不是有效的公钥"
+                error = str(Res.string.lookup_not_a_key)
                 continue
             }
             val mine = keep(keys)

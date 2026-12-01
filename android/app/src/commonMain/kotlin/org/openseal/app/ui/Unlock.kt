@@ -1,5 +1,7 @@
 package org.openseal.app.ui
 
+import org.openseal.app.res.*
+import org.openseal.app.str
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -100,10 +102,10 @@ fun UnlockHost(unlocker: Unlocker) {
                 throw e
             } catch (e: SealException) {
                 when (e.code) {
-                    "bad_passphrase" -> error = "密码错误"
+                    "bad_passphrase" -> error = str(Res.string.error_bad_passphrase)
                     "wrong_pin" -> {
                         val n = e.retries ?: -1
-                        error = if (n >= 0) "PIN 错误，还剩 $n 次机会" else "PIN 错误"
+                        error = if (n >= 0) str(Res.string.error_wrong_pin_retries, n) else str(Res.string.error_wrong_pin)
                         lastTry = n in 0..1
                     }
                     "no_card", "usb_denied", "wrong_card", "card_removed", "card_busy", "card_timeout", "no_openpgp", "no_ccid",
@@ -123,44 +125,44 @@ fun UnlockHost(unlocker: Unlocker) {
     AlertDialog(
         onDismissRequest = { if (!busy) unlocker.request = null },
         icon = { Icon(if (card) AppIcons.Usb else AppIcons.Key, null) },
-        title = { Text(if (card) "输入智能卡 PIN" else "输入密码") },
+        title = { Text(if (card) str(Res.string.unlock_card_title) else str(Res.string.passphrase_title)) },
         text = {
             Column {
-                Text("${req.purpose}需要使用私钥：", style = MaterialTheme.typography.bodyMedium)
+                Text(str(Res.string.unlock_purpose, req.purpose), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     req.key.displayName + (req.key.email.takeIf { it.isNotBlank() }?.let { " <$it>" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                 )
                 if (card) {
                     Text(
-                        "私钥在智能卡上" + (req.key.cardSerial?.let { "（序列号 $it）" } ?: "") +
-                            if (app.nfcEnabled) "。请插入它，或确定后贴在手机背面（NFC）。" else "。请插入它。",
+                        str(Res.string.subkey_secret_on_card) + (req.key.cardSerial?.let { str(Res.string.detail_card_serial, it) } ?: "") +
+                            if (app.nfcEnabled) str(Res.string.unlock_insert_or_nfc) else str(Res.string.unlock_insert),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     if (!app.cardReachable) Text(
-                        "未检测到智能卡", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        str(Res.string.unlock_no_card), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Spacer(Modifier.padding(top = 12.dp))
                 PasswordField(
-                    secret, { secret = it; error = null }, if (card) "PIN" else "密码",
+                    secret, { secret = it; error = null }, if (card) "PIN" else str(Res.string.field_passphrase),
                     isError = error != null, supporting = error,
                 )
                 if (lastTry) Text(
-                    "再输错一次 PIN 就会被锁定。请确认 PIN 后再试，或改用 GnuPG / YubiKey Manager 检查。",
+                    str(Res.string.unlock_last_try),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                 )
                 if (busy && card) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("正在使用智能卡…如果它在闪烁，请触摸它", style = MaterialTheme.typography.bodySmall)
+                    Text(str(Res.string.unlock_card_working), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = ::submit, enabled = !busy && secret.isNotEmpty() && !lastTry) {
-                Text(if (busy) "处理中…" else "确定")
+                Text(if (busy) str(Res.string.msg_working) else str(Res.string.action_confirm))
             }
         },
         dismissButton = {
@@ -168,7 +170,7 @@ fun UnlockHost(unlocker: Unlocker) {
             TextButton(
                 onClick = { if (busy) scope.launch { runCatching { app.client.cancelCard() } } else unlocker.request = null },
                 enabled = !busy || card,
-            ) { Text("取消") }
+            ) { Text(str(Res.string.action_cancel)) }
         },
     )
 }
