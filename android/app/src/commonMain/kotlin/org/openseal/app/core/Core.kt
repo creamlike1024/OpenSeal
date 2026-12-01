@@ -85,6 +85,17 @@ data class KeyInfo(
     }
 
     /** How this key must be unlocked for an operation, before any input. */
+    /** How the primary key, which certifies, must be unlocked. */
+    val certifyUnlockKind: UnlockKind
+        get() = when {
+            subkeys.firstOrNull()?.let { it.onCard && !it.hasSecret } == true -> UnlockKind.CARD
+            isProtected -> UnlockKind.PASSPHRASE
+            else -> UnlockKind.NONE
+        }
+
+    /** Whether the primary key's secret is here or on a card: the key can be re-certified. */
+    val canCertify: Boolean get() = subkeys.firstOrNull()?.let { it.hasSecret || it.onCard } == true
+
     fun unlockKind(sign: Boolean): UnlockKind = when {
         usesCard(sign) -> UnlockKind.CARD
         isProtected -> UnlockKind.PASSPHRASE
@@ -293,6 +304,14 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
     suspend fun checkPassphrase(fpr: String, passphrase: String) {
         raw("keys.checkPassphrase", buildJsonObject { put("fingerprint", fpr); put("passphrase", passphrase) })
     }
+
+    /** expiresAt: Unix seconds, 0 for never. */
+    suspend fun setExpiry(fpr: String, unlock: Unlock, expiresAt: Long): KeyInfo =
+        unlocked(unlock, "passphrase") { secret ->
+            call("keys.setExpiry", KeyInfo.serializer()) {
+                put("fingerprint", fpr); put("expiresAt", expiresAt); secret()
+            }
+        }
 
     suspend fun changePassphrase(fpr: String, old: String, new: String) {
         raw("keys.changePassphrase", buildJsonObject { put("fingerprint", fpr); put("old", old); put("new", new) })

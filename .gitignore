@@ -15,3 +15,8 @@ local.properties
 # gomobile 产物
 *.aar
 *-sources.jar
+
+# Release signing
+keystore.properties
+*.jks
+*.keystore

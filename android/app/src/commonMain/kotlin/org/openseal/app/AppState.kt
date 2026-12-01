@@ -28,6 +28,9 @@ interface Platform {
     fun formatDate(epochSeconds: Long): String
     fun formatDateTime(epochSeconds: Long): String
     fun formatSize(bytes: Long): String
+    fun nowSeconds(): Long
+    /** The same moment [years] calendar years later. */
+    fun plusYears(epochSeconds: Long, years: Int): Long
     /** Writes text to a document created with [createFile]. */
     suspend fun writeText(ref: FileRef, text: String)
 }

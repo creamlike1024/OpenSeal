@@ -7,7 +7,11 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import android.graphics.Color
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import org.openseal.app.core.CoreBridge
@@ -45,7 +49,19 @@ class MainActivity : ComponentActivity() {
         cards.onNfc = { st, cancel -> runOnUiThread { state.nfcState = st; state.cancelNfc = cancel } }
         cards.refresh()
         if (savedInstanceState == null) handle(intent)
-        setContent { App(state) }
+        setContent {
+            // The activity is not recreated on a theme change (configChanges
+            // uiMode), so the system bars follow the theme from here.
+            val dark = isSystemInDarkTheme()
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                )
+                onDispose {}
+            }
+            App(state)
+        }
     }
 
     override fun onResume() {
@@ -80,3 +96,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+// The scrims AndroidX uses behind a three-button navigation bar.
+private val LIGHT_SCRIM = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)
+private val DARK_SCRIM = Color.argb(0x80, 0x1B, 0x1B, 0x1B)

@@ -133,5 +133,11 @@ class AndroidPlatform(private val activity: ComponentActivity, val files: Androi
     override fun formatDateTime(epochSeconds: Long): String =
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(epochSeconds * 1000))
 
+    override fun nowSeconds(): Long = System.currentTimeMillis() / 1000
+
+    override fun plusYears(epochSeconds: Long, years: Int): Long =
+        java.util.Calendar.getInstance().apply { timeInMillis = epochSeconds * 1000; add(java.util.Calendar.YEAR, years) }
+            .timeInMillis / 1000
+
     override fun formatSize(bytes: Long): String = Formatter.formatShortFileSize(activity, bytes)
 }

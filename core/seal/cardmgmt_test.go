@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/creamlike1024/openseal/core/card"
 	"github.com/creamlike1024/openseal/core/card/cardtest"
@@ -216,5 +217,30 @@ func TestCardResetForgotAdmin(t *testing.T) {
 		if sim.PIN != "123456" || sim.Admin != "12345678" || res.Card.AdminRetries != 3 || res.Card.PINRetries != 3 {
 			t.Fatalf("after reset (needPW1 %v): %+v pins %q %q", needPW1, res.Card, sim.PIN, sim.Admin)
 		}
+	}
+}
+
+func TestSetExpiryFacade(t *testing.T) {
+	var k struct{ Fingerprint string }
+	json.Unmarshal(call(t, "keys.generate", map[string]any{"name": "Exp", "passphrase": "pp"}), &k)
+	at := time.Now().Add(720 * time.Hour).Unix()
+	var got struct{ Expires int64 }
+	json.Unmarshal(call(t, "keys.setExpiry", map[string]any{"fingerprint": k.Fingerprint, "passphrase": "pp", "expiresAt": at}), &got)
+	if got.Expires != at {
+		t.Fatalf("expires %d", got.Expires)
+	}
+
+	// On a card: the card signs, after the PIN.
+	sim := &cardtest.Card{PIN: "123456", Serial: 0x77770000}
+	useSim(t, sim)
+	var res cardKeyResult
+	json.Unmarshal(call(t, "card.generate", map[string]any{"card": usb, "admin": "12345678", "pin": "123456", "name": "Card Exp"}), &res)
+	if e := fail(t, "keys.setExpiry", map[string]any{"fingerprint": res.Key.Fingerprint, "expiresAt": at, "card": pinned("000000")}); e.Error.Code != "wrong_pin" {
+		t.Fatalf("wrong PIN: %+v", e.Error)
+	}
+	signs := sim.Signs
+	json.Unmarshal(call(t, "keys.setExpiry", map[string]any{"fingerprint": res.Key.Fingerprint, "expiresAt": at, "card": pinned("123456")}), &got)
+	if got.Expires != at || sim.Signs <= signs {
+		t.Fatalf("card expiry %d, signs %d -> %d", got.Expires, signs, sim.Signs)
 	}
 }

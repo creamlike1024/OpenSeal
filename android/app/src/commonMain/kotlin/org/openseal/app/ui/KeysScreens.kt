@@ -255,6 +255,8 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
     var confirmBackup by remember { mutableStateOf(false) }
     var changePass by remember { mutableStateOf(false) }
     var toCard by remember { mutableStateOf(false) }
+    var changeExpiry by remember { mutableStateOf(false) }
+    val unlocker = rememberUnlocker()
 
     if (key == null) {
         LaunchedEffect(Unit) { if (app.keysLoaded) nav.popBackStack() }
@@ -277,6 +279,9 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         actions = {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                if (key.canCertify && !key.revoked) {
+                    DropdownMenuItem(text = { Text("修改有效期") }, onClick = { menu = false; changeExpiry = true })
+                }
                 if (key.hasSecret && key.version == 4) {
                     DropdownMenuItem(text = { Text("移到智能卡") }, onClick = { menu = false; toCard = true })
                 }
@@ -409,11 +414,56 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
         onConfirm = { confirmBackup = false; exportTo(true) },
     )
     if (changePass) ChangePassphraseDialog(key, onDismiss = { changePass = false })
+    if (changeExpiry) ExpiryDialog(key, onDismiss = { changeExpiry = false }) { at ->
+        changeExpiry = false
+        unlocker.start(key, key.certifyUnlockKind, "修改有效期") { u ->
+            app.client.setExpiry(key.fingerprint, u, at)
+            app.refreshKeys()
+            app.toast(if (at == 0L) "已设为永不过期" else "有效期已改为 ${app.platform.formatDate(at)}")
+        }
+    }
+    UnlockHost(unlocker)
     if (toCard) MoveToCardDialog(key, onDismiss = { toCard = false }) {
         toCard = false
         app.refreshKeys()
         app.toast("已写入智能卡 ${it.card.serial}")
     }
+}
+
+/** Chooses a new expiry, counted from today; at 0 for never. */
+@Composable
+private fun ExpiryDialog(key: KeyInfo, onDismiss: () -> Unit, onConfirm: (Long) -> Unit) {
+    val app = LocalApp.current
+    val now = remember { app.platform.nowSeconds() }
+    // Years from now; 0 for never.
+    var choice by remember { mutableStateOf(if (key.expires == 0L) 0 else 2) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("修改有效期") },
+        text = {
+            Column {
+                Text(
+                    "当前：" + (if (key.expires == 0L) "永不过期" else app.platform.formatDate(key.expires)) +
+                        if (key.expired) "（已过期）" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                listOf(0, 1, 2, 5).forEach { y ->
+                    Row(Modifier.fillMaxWidth().clickable { choice = y }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(choice == y, { choice = y })
+                        Text(if (y == 0) "永不过期" else "$y 年后（${app.platform.formatDate(app.platform.plusYears(now, y))}）")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "新的有效期需要让联系人更新你的公钥后才会生效：修改后请重新分享公钥。",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(if (choice == 0) 0L else app.platform.plusYears(now, choice)) }) { Text("修改") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 @Composable

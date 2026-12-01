@@ -277,6 +277,19 @@ func dispatch(method string, req []byte) (any, error) {
 			return nil, err
 		}
 		return nil, e.ChangePassphrase(r.Fingerprint, r.Old, r.New)
+	case "keys.setExpiry":
+		var r struct {
+			Fingerprint string   `json:"fingerprint"`
+			Passphrase  string   `json:"passphrase"`
+			ExpiresAt   int64    `json:"expiresAt"`
+			Card        *cardReq `json:"card"`
+		}
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		return withCard(e, r.Card, 0x81, func(ck *engine.CardKeys) (any, error) {
+			return e.SetExpiry(r.Fingerprint, r.Passphrase, ck, r.ExpiresAt)
+		})
 	case "card.read":
 		var r struct {
 			Card *cardReq `json:"card"`

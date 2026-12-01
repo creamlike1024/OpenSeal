@@ -45,8 +45,12 @@ class Unlocker(private val app: AppState, private val scope: CoroutineScope) {
     internal var request by mutableStateOf<Request?>(null)
 
     /** Unlocks [key] for signing ([sign]) or decrypting, then runs [op]. */
-    fun start(key: KeyInfo, sign: Boolean, purpose: String, op: suspend (Unlock) -> Unit) {
-        when (val kind = key.unlockKind(sign)) {
+    fun start(key: KeyInfo, sign: Boolean, purpose: String, op: suspend (Unlock) -> Unit) =
+        start(key, key.unlockKind(sign), purpose, op)
+
+    /** Unlocks [key] as [kind] says, then runs [op]. */
+    fun start(key: KeyInfo, kind: UnlockKind, purpose: String, op: suspend (Unlock) -> Unit) {
+        when (kind) {
             UnlockKind.NONE -> plain { op(Unlock.None) }
             else -> request = Request(key, kind, purpose, op)
         }
