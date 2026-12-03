@@ -82,6 +82,7 @@ import org.openseal.app.core.Input
 @Serializable object VerifyRoute
 @Serializable object CreateKeyRoute
 @Serializable object ApiAppsRoute
+@Serializable object AboutRoute
 @Serializable data class LookupRoute(val query: String = "")
 @Serializable data class KeyDetailRoute(val fingerprint: String)
 
@@ -143,6 +144,7 @@ fun App(app: AppState) {
                     composable<VerifyRoute> { VerifyScreen(nav) }
                     composable<CreateKeyRoute> { CreateKeyScreen(nav) }
                     composable<ApiAppsRoute> { ApiAppsScreen(nav) }
+                    composable<AboutRoute> { AboutScreen(nav) }
                     composable<LookupRoute> { LookupScreen(nav, it.toRoute<LookupRoute>().query) }
                     composable<KeyDetailRoute> { KeyDetailScreen(nav, it.toRoute<KeyDetailRoute>().fingerprint) }
                 }
@@ -242,7 +244,9 @@ private fun ToolsScreen(nav: NavController, router: InputRouter) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val keys by app.keys.collectAsState()
-    ScreenScaffold("OpenSeal") { pad ->
+    ScreenScaffold("OpenSeal", actions = {
+        IconButton(onClick = { nav.navigate(AboutRoute) }) { Icon(AppIcons.Info, str(Res.string.about_title)) }
+    }) { pad ->
         FormColumn(pad) {
             ElevatedCard(
                 onClick = { scope.launch { app.platform.pickFile()?.let { router.route(Input.File(it)) } } },

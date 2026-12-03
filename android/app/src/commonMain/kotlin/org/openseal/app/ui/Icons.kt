@@ -16,6 +16,13 @@ private fun icon(name: String, vararg paths: String): ImageVector =
     }.build()
 
 object AppIcons {
+    /** The launcher icon's foreground (res/drawable/ic_launcher_foreground.xml), on a 108 grid. */
+    val Seal by lazy {
+        ImageVector.Builder("Seal", 108.dp, 108.dp, 108f, 108f).apply {
+            addPath(addPathNodes("M57.43,26.20 Q60.86,28.40 64.93,28.21 Q69.00,28.02 70.87,31.64 Q72.74,35.26 76.36,37.13 Q79.98,39.00 79.79,43.07 Q79.60,47.14 81.80,50.57 Q84.00,54.00 81.80,57.43 Q79.60,60.86 79.79,64.93 Q79.98,69.00 76.36,70.87 Q72.74,72.74 70.87,76.36 Q69.00,79.98 64.93,79.79 Q60.86,79.60 57.43,81.80 Q54.00,84.00 50.57,81.80 Q47.14,79.60 43.07,79.79 Q39.00,79.98 37.13,76.36 Q35.26,72.74 31.64,70.87 Q28.02,69.00 28.21,64.93 Q28.40,60.86 26.20,57.43 Q24.00,54.00 26.20,50.57 Q28.40,47.14 28.21,43.07 Q28.02,39.00 31.64,37.13 Q35.26,35.26 37.13,31.64 Q39.00,28.02 43.07,28.21 Q47.14,28.40 50.57,26.20 Q54.00,24.00 57.43,26.20 Z M50.5,52.19 A8,8 0 1,1 57.5,52.19 L60,68 L48,68 Z"), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.White))
+        }.build()
+    }
+    val Info by lazy { icon("Info", "M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z") }
     val ContentCopy by lazy { icon("ContentCopy", "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z") }
     val ContentPaste by lazy { icon("ContentPaste", "M19 2h-4.18C14.4.84 13.3 0 12 0S9.6.84 9.18 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z") }
     val Description by lazy { icon("Description", "M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z") }

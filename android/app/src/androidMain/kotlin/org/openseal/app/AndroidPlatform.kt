@@ -136,6 +136,10 @@ class AndroidPlatform(private val activity: ComponentActivity, val files: Androi
 
     override fun nowSeconds(): Long = System.currentTimeMillis() / 1000
 
+    override val appVersion: String by lazy {
+        runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
+
     private val apiPerms by lazy { org.openseal.app.api.ApiPermissions(activity) }
 
     override fun apiApps(): List<Pair<String, String>> = apiPerms.allowed().map { it to apiPerms.label(it) }

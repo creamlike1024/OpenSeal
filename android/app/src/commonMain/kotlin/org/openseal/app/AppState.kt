@@ -30,6 +30,8 @@ interface Platform {
     fun formatDateTime(epochSeconds: Long): String
     fun formatSize(bytes: Long): String
     fun nowSeconds(): Long
+    /** The app's version name, as users see it. */
+    val appVersion: String
     /** Apps allowed to use the OpenPGP API: package and label. */
     fun apiApps(): List<Pair<String, String>>
     fun revokeApiApp(pkg: String)

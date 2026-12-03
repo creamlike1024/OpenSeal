@@ -7,6 +7,11 @@
 -->
 <resources>
     <string name="app_name">OpenSeal</string>
+    <string name="about_title">关于</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_description">在手机上用 OpenPGP 加密、解密、签名和验证，支持 OpenPGP 智能卡，并为其他应用提供 OpenPGP API。</string>
+    <string name="about_licenses">开源许可</string>
+    <string name="about_licenses_intro">OpenSeal 使用了以下开源软件。点按查看许可证全文。</string>
     <string name="action_add">添加</string>
     <string name="action_add_user_id">添加用户 ID</string>
     <string name="action_allow">允许</string>
