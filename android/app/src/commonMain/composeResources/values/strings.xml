@@ -82,6 +82,7 @@
     <string name="api_pick_recipient_keys">选择收件人的密钥</string>
     <string name="api_pick_sign_key">「%1$s」使用哪个密钥签名？</string>
     <string name="api_purpose_app">「%1$s」</string>
+    <string name="api_unlock_prompt">「%1$s」需要使用私钥：</string>
     <string name="api_revoke_text">「%1$s」将不能再使用 OpenSeal，再次使用时会重新询问你。</string>
     <string name="api_revoke_title">撤销授权？</string>
     <string name="backup_protected_text">导出的文件仍受你的密码保护。请把它保存在安全的地方，不要发送给任何人。</string>
@@ -388,6 +389,12 @@
     <string name="route_prompt_text">这不是加密或签名过的 OpenPGP 数据。</string>
     <string name="route_prompt_title">要对它做什么？</string>
     <string name="sig_bad">签名无效！内容可能被篡改</string>
+    <string name="sig_bad_before_key">签名无效：签名时间早于签名密钥的创建时间</string>
+    <string name="sig_bad_expired">签名无效：签名已过期</string>
+    <string name="sig_bad_key_expired">签名无效：签名密钥已过期</string>
+    <string name="sig_bad_revoked">签名无效：签名密钥已被吊销</string>
+    <string name="sig_bad_weak">签名无效：使用了不安全的算法</string>
+    <string name="sig_details">详细信息</string>
     <string name="sig_import_to_verify">导入密钥 ID 为 %1$s 的公钥后可以验证</string>
     <string name="sig_key_id">密钥 ID：%1$s</string>
     <string name="sig_not_signed">未签名</string>
@@ -446,7 +453,7 @@
     <string name="unlock_insert_or_nfc">。请插入它，或确定后贴在手机背面（NFC）。</string>
     <string name="unlock_last_try">再输错一次 PIN 就会被锁定。请确认 PIN 后再试，或改用 GnuPG / YubiKey Manager 检查。</string>
     <string name="unlock_no_card">未检测到智能卡</string>
-    <string name="unlock_purpose">%1$s需要使用私钥：</string>
+    <string name="unlock_purpose">需要使用私钥来%1$s：</string>
     <string name="verify_content">签名的内容</string>
     <string name="verify_data_hint">这是单独的签名，还需要它所签名的原始内容。</string>
     <string name="verify_data_text">原始文本</string>

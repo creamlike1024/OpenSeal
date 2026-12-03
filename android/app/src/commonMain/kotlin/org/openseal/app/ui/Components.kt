@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -258,10 +262,19 @@ fun BusyButton(text: String, busy: Boolean, enabled: Boolean, onClick: () -> Uni
     }
 }
 
+/** Scrolls the screen to show this, when it first appears or [key] changes: results come below the form. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.revealWhenShown(key: Any?): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(key) { requester.bringIntoView() }
+    return bringIntoViewRequester(requester)
+}
+
 @Composable
 fun OutputTextCard(title: String, text: String, sensitive: Boolean = false) {
     val app = LocalApp.current
-    Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp).revealWhenShown(text)) {
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.padding(top = 8.dp))
@@ -291,7 +304,7 @@ fun OutputTextCard(title: String, text: String, sensitive: Boolean = false) {
 fun SavedFileCard(ref: FileRef, message: String = str(Res.string.msg_saved)) {
     val app = LocalApp.current
     Card(
-        Modifier.fillMaxWidth().padding(top = 16.dp),
+        Modifier.fillMaxWidth().padding(top = 16.dp).revealWhenShown(ref),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -315,9 +328,10 @@ fun SignatureCard(sig: SigResult) {
         "valid" -> Quad(AppIcons.TaskAlt, str(Res.string.sig_valid), StatusColors.goodContainer(), StatusColors.good())
         "unknown_key" -> Quad(AppIcons.HelpOutline, str(Res.string.sig_unknown_key), StatusColors.warnContainer(), StatusColors.warn())
         "not_signed" -> Quad(AppIcons.Remove, str(Res.string.sig_not_signed), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        else -> Quad(AppIcons.ErrorOutline, str(Res.string.sig_bad), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        else -> Quad(AppIcons.ErrorOutline, badSignatureTitle(sig.message), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
     }
-    Card(Modifier.fillMaxWidth().padding(top = 16.dp), colors = CardDefaults.cardColors(containerColor = bg)) {
+    var details by remember(sig) { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp).revealWhenShown(sig), colors = CardDefaults.cardColors(containerColor = bg)) {
         Row(Modifier.padding(16.dp)) {
             Icon(icon, null, tint = fg)
             Spacer(Modifier.width(16.dp))
@@ -334,10 +348,28 @@ fun SignatureCard(sig: SigResult) {
                     if (sig.created > 0) Text(str(Res.string.sig_time, app.platform.formatDateTime(sig.created)), style = MaterialTheme.typography.bodySmall)
                 }
                 if (sig.status == "bad" && sig.message != null) {
-                    Text(sig.message, style = MaterialTheme.typography.bodySmall)
+                    // The core's own words (English), only for whoever wants them.
+                    TextButton(onClick = { details = !details }, contentPadding = PaddingValues(0.dp)) {
+                        Text(str(Res.string.sig_details), color = fg)
+                        Icon(if (details) AppIcons.ExpandLess else AppIcons.ExpandMore, null, tint = fg)
+                    }
+                    if (details) Text(sig.message, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
+    }
+}
+
+/** Why a signature is bad, from the core's message: a key problem is not tampering. */
+private fun badSignatureTitle(message: String?): String {
+    val m = message.orEmpty()
+    return when {
+        "revoked" in m -> str(Res.string.sig_bad_revoked)
+        "key expired" in m -> str(Res.string.sig_bad_key_expired)
+        "signature expired" in m -> str(Res.string.sig_bad_expired)
+        "older than the key" in m -> str(Res.string.sig_bad_before_key)
+        "weak algorithms" in m -> str(Res.string.sig_bad_weak)
+        else -> str(Res.string.sig_bad)
     }
 }
 
@@ -400,16 +432,22 @@ fun PassphraseDialog(key: KeyInfo, purpose: String, onDismiss: () -> Unit, onUnl
 }
 
 @Composable
-fun TextPromptDialog(title: String, label: String, confirm: String, password: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+fun TextPromptDialog(
+    title: String, label: String, confirm: String, password: Boolean, onDismiss: () -> Unit,
+    error: String? = null, busy: Boolean = false, onConfirm: (String) -> Unit,
+) {
     var v by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(title) },
         text = {
-            if (password) PasswordField(v, { v = it }, label)
-            else OutlinedTextField(v, { v = it }, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
+            if (password) PasswordField(v, { v = it }, label, isError = error != null, supporting = error)
+            else OutlinedTextField(
+                v, { v = it }, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
+                isError = error != null, supportingText = error?.let { { Text(it) } },
+            )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(v) }, enabled = v.isNotEmpty()) { Text(confirm) } },
+        confirmButton = { TextButton(onClick = { onConfirm(v) }, enabled = v.isNotEmpty() && !busy) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(str(Res.string.action_cancel)) } },
     )
 }

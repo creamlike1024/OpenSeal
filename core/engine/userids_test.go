@@ -140,3 +140,26 @@ func TestUserIDOnCard(t *testing.T) {
 		t.Fatalf("%v %+v", err, got)
 	}
 }
+
+// A revocation certificate with text before it, as gpg writes one, is
+// recognised as a key and applied by Import.
+func TestInspectRevocationAfterText(t *testing.T) {
+	e := newEngine(t)
+	k := gen(t, e, "Alice", "pw", "curve25519")
+	cert, err := e.RevocationCertificate(k.Fingerprint, "pw", nil, ReasonRetired, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := append([]byte("This is a revocation certificate for the OpenPGP key:\n\nuid Alice\n\n"), cert...)
+	ins, err := e.Inspect(bytes.NewReader(data))
+	if err != nil || ins.Kind != "public_key" {
+		t.Fatalf("inspect: %+v %v", ins, err)
+	}
+	if ins, _ := e.Inspect(strings.NewReader("hello\nworld\n")); ins.Kind != "unknown" {
+		t.Fatalf("plain text: %+v", ins)
+	}
+	res, err := e.Import(data)
+	if err != nil || len(res) != 1 || res[0].Status != "revoked" {
+		t.Fatalf("import: %+v %v", res, err)
+	}
+}

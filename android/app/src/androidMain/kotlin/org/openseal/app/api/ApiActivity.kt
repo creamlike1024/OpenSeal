@@ -151,8 +151,9 @@ class ApiActivity : ComponentActivity() {
                 return@LaunchedEffect
             }
             val purpose = str(Res.string.api_purpose_app, label)
+            val prompt = str(Res.string.api_unlock_prompt, label)
             if (card) {
-                unlocker.start(k, UnlockKind.CARD, purpose) { u ->
+                unlocker.start(k, UnlockKind.CARD, purpose, prompt) { u ->
                     val input = core.requestFile(hash!!)
                     val op = core.prepare(caller, data, input)
                     val out = core.newOutput()
@@ -163,7 +164,7 @@ class ApiActivity : ComponentActivity() {
                     ok()
                 }
             } else {
-                unlocker.start(k, UnlockKind.PASSPHRASE, purpose) { u ->
+                unlocker.start(k, UnlockKind.PASSPHRASE, purpose, prompt) { u ->
                     ApiState.putPassphrase(k.fingerprint, (u as org.openseal.app.core.Unlock.Passphrase).value)
                     finished = true
                     ok()

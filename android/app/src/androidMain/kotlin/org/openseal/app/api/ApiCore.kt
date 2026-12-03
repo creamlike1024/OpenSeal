@@ -314,27 +314,44 @@ class ApiCore(private val context: Context, private val client: SealClient) {
             "valid" -> {
                 val k = r.fingerprint?.let { f -> keys().firstOrNull { it.fingerprint == f } }
                     ?: return OpenPgpSignatureResult.createWithKeyMissing(keyId, time)
-                val uids = k.userIds.filter { !it.revoked }.map { it.raw }
                 val status = when {
                     k.revoked -> OpenPgpSignatureResult.RESULT_INVALID_KEY_REVOKED
                     k.expired -> OpenPgpSignatureResult.RESULT_INVALID_KEY_EXPIRED
                     k.isOwn -> OpenPgpSignatureResult.RESULT_VALID_KEY_CONFIRMED
                     else -> OpenPgpSignatureResult.RESULT_VALID_KEY_UNCONFIRMED
                 }
-                val senderStatus = when {
-                    sender.isNullOrBlank() -> OpenPgpSignatureResult.SenderStatusResult.UNKNOWN
-                    k.userIds.any { !it.revoked && it.email.equals(emailOf(sender), true) } ->
-                        if (k.isOwn) OpenPgpSignatureResult.SenderStatusResult.USER_ID_CONFIRMED
-                        else OpenPgpSignatureResult.SenderStatusResult.USER_ID_UNCONFIRMED
-                    else -> OpenPgpSignatureResult.SenderStatusResult.USER_ID_MISSING
-                }
-                OpenPgpSignatureResult.createWithValidSignature(
-                    status, k.userIds.firstOrNull()?.raw, keyIdLong(k.keyId), uids,
-                    if (k.isOwn) uids else emptyList(), senderStatus, time,
-                )
+                withSigner(status, k, sender, time)
             }
-            else -> OpenPgpSignatureResult.createWithInvalidSignature()
+            else -> {
+                // A key problem names the signer, as the API's statuses for it do; a signature that
+                // does not match its content is only reported invalid: the content may be forged.
+                val m = r.message.orEmpty()
+                val status = when {
+                    "revoked" in m -> OpenPgpSignatureResult.RESULT_INVALID_KEY_REVOKED
+                    "key expired" in m -> OpenPgpSignatureResult.RESULT_INVALID_KEY_EXPIRED
+                    "weak algorithms" in m -> OpenPgpSignatureResult.RESULT_INVALID_KEY_INSECURE
+                    else -> null
+                }
+                val k = r.fingerprint?.let { f -> keys().firstOrNull { it.fingerprint == f } }
+                if (status != null && k != null) withSigner(status, k, sender, time)
+                else OpenPgpSignatureResult.createWithInvalidSignature()
+            }
         }
+    }
+
+    private fun withSigner(status: Int, k: KeyInfo, sender: String?, time: Date?): OpenPgpSignatureResult {
+        val uids = k.userIds.filter { !it.revoked }.map { it.raw }
+        val senderStatus = when {
+            sender.isNullOrBlank() -> OpenPgpSignatureResult.SenderStatusResult.UNKNOWN
+            k.userIds.any { !it.revoked && it.email.equals(emailOf(sender), true) } ->
+                if (k.isOwn) OpenPgpSignatureResult.SenderStatusResult.USER_ID_CONFIRMED
+                else OpenPgpSignatureResult.SenderStatusResult.USER_ID_UNCONFIRMED
+            else -> OpenPgpSignatureResult.SenderStatusResult.USER_ID_MISSING
+        }
+        return OpenPgpSignatureResult.createWithValidSignature(
+            status, k.userIds.firstOrNull()?.raw, keyIdLong(k.keyId), uids,
+            if (k.isOwn) uids else emptyList(), senderStatus, time,
+        )
     }
 
     // ---- Files ----

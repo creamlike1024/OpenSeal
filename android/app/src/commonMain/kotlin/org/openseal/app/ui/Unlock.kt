@@ -42,19 +42,22 @@ import org.openseal.app.errorText
  * and show a message.
  */
 class Unlocker(private val app: AppState, private val scope: CoroutineScope) {
-    internal class Request(val key: KeyInfo, val kind: UnlockKind, val purpose: String, val op: suspend (Unlock) -> Unit)
+    internal class Request(val key: KeyInfo, val kind: UnlockKind, val purpose: String, val prompt: String?, val op: suspend (Unlock) -> Unit)
 
     internal var request by mutableStateOf<Request?>(null)
 
     /** Unlocks [key] for signing ([sign]) or decrypting, then runs [op]. */
     fun start(key: KeyInfo, sign: Boolean, purpose: String, op: suspend (Unlock) -> Unit) =
-        start(key, key.unlockKind(sign), purpose, op)
+        start(key, key.unlockKind(sign), purpose, op = op)
 
-    /** Unlocks [key] as [kind] says, then runs [op]. */
-    fun start(key: KeyInfo, kind: UnlockKind, purpose: String, op: suspend (Unlock) -> Unit) {
+    /**
+     * Unlocks [key] as [kind] says, then runs [op]. [purpose] is what the key is
+     * needed for (a verb phrase); [prompt], when given, replaces the whole line.
+     */
+    fun start(key: KeyInfo, kind: UnlockKind, purpose: String, prompt: String? = null, op: suspend (Unlock) -> Unit) {
         when (kind) {
             UnlockKind.NONE -> plain { op(Unlock.None) }
-            else -> request = Request(key, kind, purpose, op)
+            else -> request = Request(key, kind, purpose, prompt, op)
         }
     }
 
@@ -128,7 +131,7 @@ fun UnlockHost(unlocker: Unlocker) {
         title = { Text(if (card) str(Res.string.unlock_card_title) else str(Res.string.passphrase_title)) },
         text = {
             Column {
-                Text(str(Res.string.unlock_purpose, req.purpose), style = MaterialTheme.typography.bodyMedium)
+                Text(req.prompt ?: str(Res.string.unlock_purpose, req.purpose), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     req.key.displayName + (req.key.email.takeIf { it.isNotBlank() }?.let { " <$it>" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,

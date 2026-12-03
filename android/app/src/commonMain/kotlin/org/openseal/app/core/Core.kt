@@ -382,10 +382,14 @@ class SealClient(private val bridge: CoreBridge, private val files: FileAccess, 
         }.text
     }
 
-    suspend fun decrypt(input: Input, output: FileRef?, key: String?, unlock: Unlock, password: String?): OpOutput<DecryptResult?> =
+    /** [discard]: decrypt without keeping the plaintext, to check that it can be decrypted. */
+    suspend fun decrypt(
+        input: Input, output: FileRef?, key: String?, unlock: Unlock, password: String?, discard: Boolean = false,
+    ): OpOutput<DecryptResult?> =
         unlocked(unlock, "passphrase") { secret ->
             withOutput("decrypt", DecryptResult.serializer(), output) {
                 input("input", input)
+                if (discard) put("discard", true)
                 if (key != null) { put("key", key); secret() }
                 if (!password.isNullOrEmpty()) put("password", password)
             }

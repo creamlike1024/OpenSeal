@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.openseal.app.core.SealException
+import kotlinx.coroutines.CancellationException
 import org.openseal.app.LocalApp
 import org.openseal.app.core.FileRef
 import org.openseal.app.core.Input
@@ -123,6 +125,7 @@ fun EncryptScreen(nav: NavController) {
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<FileRef?>(null) }
     var outText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(recipients.toList(), toSelf, usePassword, password, sign, signer?.fingerprint, armor) { saved = null; outText = null }
 
     val finalRecipients = (recipients + listOfNotNull(self?.fingerprint?.takeIf { toSelf })).distinct()
     val passwordOk = !usePassword || (password.isNotEmpty() && password == password2)
@@ -221,6 +224,8 @@ fun DecryptScreen(nav: NavController) {
     val input = rememberInputState(remember { app.takePending() })
     val ins = rememberInspection(input)
     var askPassword by remember { mutableStateOf(false) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<FileRef?>(null) }
     var outText by remember { mutableStateOf<String?>(null) }
@@ -303,8 +308,32 @@ fun DecryptScreen(nav: NavController) {
     }
 
     UnlockHost(unlocker)
-    if (askPassword) TextPromptDialog(str(Res.string.passphrase_title), str(Res.string.decrypt_password_hint), str(Res.string.action_decrypt), password = true, onDismiss = { askPassword = false }) { pw ->
-        askPassword = false; unlocker.plain { op(null, Unlock.None, pw) }
+    if (askPassword) TextPromptDialog(
+        str(Res.string.passphrase_title), str(Res.string.decrypt_password_hint), str(Res.string.action_decrypt), password = true,
+        onDismiss = { askPassword = false; passwordError = null }, error = passwordError, busy = checking,
+    ) { pw ->
+        val src = input.current ?: return@TextPromptDialog
+        checking = true
+        passwordError = null
+        scope.launch {
+            // The password is tried before asking where to save: a wrong one keeps the dialog open.
+            val check = try {
+                app.client.decrypt(src, null, null, Unlock.None, pw, discard = src is Input.File)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is SealException && e.code == "no_decrypt_key") passwordError = str(Res.string.error_bad_passphrase)
+                else { askPassword = false; app.toast(errorText(e)) }
+                null
+            } finally {
+                checking = false
+            }
+            if (check == null) return@launch
+            askPassword = false
+            passwordError = null
+            if (src is Input.File) unlocker.plain { op(null, Unlock.None, pw) }
+            else { saved = null; outText = check.text; sig = check.result?.signature }
+        }
     }
 }
 
@@ -324,6 +353,8 @@ fun SignScreen(nav: NavController) {
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<FileRef?>(null) }
     var outText by remember { mutableStateOf<String?>(null) }
+    // A result made with other options no longer matches what the screen shows.
+    LaunchedEffect(signer?.fingerprint, detached, armor) { saved = null; outText = null }
 
     val unlocker = rememberUnlocker()
 
@@ -455,7 +486,8 @@ fun VerifyScreen(nav: NavController) {
             BusyButton(str(Res.string.action_verify), busy, (detached && data.current != null) || inline) { verify() }
             result?.let { SignatureCard(it) }
             content?.let { OutputTextCard(str(Res.string.verify_content), it) }
-            if (result != null && inline && input.current is Input.File && saved == null) {
+            // Content whose signature is bad is not offered as a file: it may be forged.
+            if (result != null && result?.status != "bad" && inline && input.current is Input.File && saved == null) {
                 FilledTonalButton(onClick = ::saveContent, modifier = Modifier.padding(top = 12.dp)) { Text(str(Res.string.verify_extract_save)) }
             }
             saved?.let { SavedFileCard(it) }

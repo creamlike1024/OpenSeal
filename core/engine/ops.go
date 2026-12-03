@@ -51,6 +51,18 @@ func (e *Engine) Inspect(in io.Reader) (Inspection, error) {
 	trimmed := bytes.TrimLeft(head, " \t\r\n\xef\xbb\xbf")
 	var res Inspection
 	var pr io.Reader = br
+	if !bytes.HasPrefix(trimmed, []byte("-----BEGIN PGP ")) {
+		// gpg writes an explanation before the block of a revocation
+		// certificate: a key block after text is a key, as Import reads it.
+		for _, b := range []struct{ header, kind string }{
+			{"\n-----BEGIN PGP PUBLIC KEY BLOCK-----", "public_key"},
+			{"\n-----BEGIN PGP PRIVATE KEY BLOCK-----", "secret_key"},
+		} {
+			if bytes.Contains(head, []byte(b.header)) {
+				return Inspection{Armored: true, Kind: b.kind}, nil
+			}
+		}
+	}
 	if bytes.HasPrefix(trimmed, []byte("-----BEGIN PGP ")) {
 		res.Armored = true
 		line := trimmed[len("-----BEGIN PGP "):]
