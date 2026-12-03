@@ -11,7 +11,12 @@
     <string name="about_version">版本 %1$s</string>
     <string name="about_description">在手机上用 OpenPGP 加密、解密、签名和验证，支持 OpenPGP 智能卡，并为其他应用提供 OpenPGP API。</string>
     <string name="about_licenses">开源许可</string>
-    <string name="about_licenses_intro">OpenSeal 使用了以下开源软件。点按查看许可证全文。</string>
+    <string name="about_licenses_intro">OpenSeal 使用了以下开源软件。点按查看许可证全文，点右侧按钮打开项目主页。</string>
+    <string name="about_no_browser">没有可以打开网页的应用</string>
+    <string name="about_open_home">打开 %1$s 的主页</string>
+    <string name="about_source">源代码</string>
+    <string name="about_source_link">在 GitHub 上查看</string>
+    <string name="about_source_text">OpenSeal 是开源软件，源代码、问题反馈和版本发布都在 GitHub 上。</string>
     <string name="action_add">添加</string>
     <string name="action_add_user_id">添加用户 ID</string>
     <string name="action_allow">允许</string>

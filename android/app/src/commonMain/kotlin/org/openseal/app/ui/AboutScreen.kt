@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -33,34 +34,48 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import org.openseal.app.LocalApp
 
-/** A third-party component shipped in the app, with its license text in files/licenses. */
-private class Component(val name: String, val holder: String, val license: String, val file: String)
+/** A third-party component shipped in the app, its home page, and its license text in files/licenses. */
+private class Component(val name: String, val holder: String, val license: String, val file: String, val url: String)
+
+/** Where the app's source is published. */
+const val SOURCE_URL = "https://github.com/creamlike1024/OpenSeal"
 
 // What the APK contains: the Go core (scripts/build-core.sh; go list -deps ./seal),
 // the OpenPGP API classes, and the Kotlin, Compose and AndroidX libraries.
 private val components = listOf(
-    Component("ProtonMail go-crypto", "The Go Authors, Proton AG", "BSD-3-Clause", "go-crypto.txt"),
-    Component("GopenPGP", "Proton Technologies AG", "MIT", "gopenpgp.txt"),
-    Component("CIRCL", "Cloudflare", "BSD-3-Clause", "circl.txt"),
-    Component("go-ccid", "creamlike1024", "MIT", "go-ccid.txt"),
-    Component("Go, golang.org/x/crypto, x/sys, x/mobile", "The Go Authors", "BSD-3-Clause", "go.txt"),
-    Component("OpenPGP API (openpgp-api)", "Dominik Schürmann", "Apache-2.0", "apache-2.0.txt"),
-    Component("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "Apache-2.0", "apache-2.0.txt"),
-    Component("Compose Multiplatform, Jetpack Compose, Material Icons", "JetBrains, Google", "Apache-2.0", "apache-2.0.txt"),
-    Component("AndroidX Activity, Core, Lifecycle, Navigation", "Google", "Apache-2.0", "apache-2.0.txt"),
+    // third_party/go-crypto: ProtonMail's, with the changes smart cards need.
+    Component("ProtonMail go-crypto", "The Go Authors, Proton AG", "BSD-3-Clause", "go-crypto.txt", "https://github.com/creamlike1024/go-crypto"),
+    Component("GopenPGP", "Proton Technologies AG", "MIT", "gopenpgp.txt", "https://github.com/ProtonMail/gopenpgp"),
+    Component("CIRCL", "Cloudflare", "BSD-3-Clause", "circl.txt", "https://github.com/cloudflare/circl"),
+    Component("go-ccid", "creamlike1024", "MIT", "go-ccid.txt", "https://github.com/creamlike1024/go-ccid"),
+    Component("Go, golang.org/x/crypto, x/sys, x/mobile", "The Go Authors", "BSD-3-Clause", "go.txt", "https://go.dev"),
+    Component("OpenPGP API (openpgp-api)", "Dominik Schürmann", "Apache-2.0", "apache-2.0.txt", "https://github.com/open-keychain/openpgp-api"),
+    Component("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "Apache-2.0", "apache-2.0.txt", "https://kotlinlang.org"),
+    Component("Compose Multiplatform, Jetpack Compose, Material Icons", "JetBrains, Google", "Apache-2.0", "apache-2.0.txt", "https://github.com/JetBrains/compose-multiplatform"),
+    Component("AndroidX Activity, Core, Lifecycle, Navigation", "Google", "Apache-2.0", "apache-2.0.txt", "https://developer.android.com/jetpack/androidx"),
 )
+
+/** Opens a web page in the browser, saying so when there is none. */
+@Composable
+private fun rememberOpenUrl(): (String) -> Unit {
+    val app = LocalApp.current
+    val uri = LocalUriHandler.current
+    return remember(uri) { { url -> runCatching { uri.openUri(url) }.onFailure { app.toast(str(Res.string.about_no_browser)) } } }
+}
 
 /** The app's name, icon and version, and the licenses of what it is built from. */
 @Composable
 fun AboutScreen(nav: NavController) {
     val app = LocalApp.current
     var shown by remember { mutableStateOf<Component?>(null) }
+    val open = rememberOpenUrl()
     ScreenScaffold(str(Res.string.about_title), onBack = { nav.popBackStack() }) { pad ->
         FormColumn(pad) {
             Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -84,6 +99,19 @@ fun AboutScreen(nav: NavController) {
                 )
             }
 
+            SectionTitle(str(Res.string.about_source))
+            Text(
+                str(Res.string.about_source_text),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ListItem(
+                leadingContent = { Icon(AppIcons.OpenInNew, null) },
+                headlineContent = { Text(str(Res.string.about_source_link)) },
+                supportingContent = { Text(SOURCE_URL.removePrefix("https://")) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { open(SOURCE_URL) },
+            )
+
             SectionTitle(str(Res.string.about_licenses))
             Text(
                 str(Res.string.about_licenses_intro),
@@ -95,6 +123,9 @@ fun AboutScreen(nav: NavController) {
                     supportingContent = { Text("${c.license} · © ${c.holder}") },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { shown = c },
+                    trailingContent = {
+                        IconButton(onClick = { open(c.url) }) { Icon(AppIcons.OpenInNew, str(Res.string.about_open_home, c.name)) }
+                    },
                 )
             }
         }
