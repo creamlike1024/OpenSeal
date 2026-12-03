@@ -289,6 +289,7 @@
     <string name="import_failed">导入失败</string>
     <string name="import_new_public">新的公钥</string>
     <string name="import_new_secret">新的私钥</string>
+    <string name="import_revoked">已吊销</string>
     <string name="import_running">正在导入…</string>
     <string name="import_secret_added">已添加私钥</string>
     <string name="import_unchanged">已存在，未改变</string>
@@ -321,7 +322,7 @@
     <string name="lookup_not_a_key">返回的不是有效的公钥</string>
     <string name="lookup_nothing">没有找到公钥。</string>
     <string name="lookup_privacy_email">按邮箱查找时，会向该邮箱所在的域名（Web Key Directory）和 keys.openpgp.org 询问这个地址；</string>
-    <string name="lookup_privacy_fpr">按指纹或密钥 ID 查找只询问 keys.openpgp.org。找到的密钥要你确认后才会导入。</string>
+    <string name="lookup_privacy_fpr">按指纹或密钥 ID 查找时询问 keys.openpgp.org；如果密钥库里已有这把密钥（例如从网络更新），还会向它的邮箱所在的域名询问。找到的密钥要你确认后才会导入。</string>
     <string name="lookup_searching">正在查找…</string>
     <string name="lookup_server_status">服务器返回 %1$s</string>
     <string name="lookup_source_wkd">邮箱域名（WKD）</string>

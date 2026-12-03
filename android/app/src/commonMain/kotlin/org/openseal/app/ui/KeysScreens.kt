@@ -226,6 +226,7 @@ fun ImportFlow(input: Input, onDone: () -> Unit, onCancel: () -> Unit) {
                                         "new" -> if (r.key.hasSecret) str(Res.string.import_new_secret) else str(Res.string.import_new_public)
                                         "updated" -> str(Res.string.import_updated)
                                         "secret_added" -> str(Res.string.import_secret_added)
+                                        "revoked" -> str(Res.string.import_revoked)
                                         else -> str(Res.string.import_unchanged)
                                     },
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -416,7 +417,7 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
             confirmDelete = false
             scope.launch {
                 runCatching { app.client.deleteKey(key.fingerprint, false) }
-                    .onSuccess { app.toast(str(Res.string.msg_deleted)); app.refreshKeys(); nav.popBackStack() }
+                    .onSuccess { app.toast(str(Res.string.msg_deleted)); app.refreshKeys() }
                     .onFailure { app.toast(errorText(it)) }
             }
         },
@@ -478,12 +479,12 @@ fun KeyDetailScreen(nav: NavController, fingerprint: String) {
     }
     if (revCert) RevocationDialog(key, certificate = true, onDismiss = { revCert = false }) { reason, text ->
         revCert = false
-        scope.launch {
-            // Where to keep it first: the certificate is made once unlocked.
-            val ref = app.platform.createFile(key.fileBase() + "_REVOKE.asc") ?: return@launch
-            certify(str(Res.string.detail_make_revocation_cert), str(Res.string.msg_revocation_cert_saved, ref.name)) { u ->
-                app.platform.writeText(ref, app.client.revocationCert(key.fingerprint, u, reason, text))
-            }
+        // Made first, then saved: no file is created when unlocking is cancelled.
+        unlocker.start(key, key.certifyUnlockKind, str(Res.string.detail_make_revocation_cert)) { u ->
+            val cert = app.client.revocationCert(key.fingerprint, u, reason, text)
+            val ref = app.platform.createFile(key.fileBase() + "_REVOKE.asc") ?: return@start
+            app.platform.writeText(ref, cert)
+            app.toast(str(Res.string.msg_revocation_cert_saved, ref.name))
         }
     }
     if (revokeKey) RevocationDialog(key, certificate = false, onDismiss = { revokeKey = false }) { reason, text ->
