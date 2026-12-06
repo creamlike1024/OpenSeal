@@ -603,7 +603,7 @@ private fun ExpiryDialog(key: KeyInfo, onDismiss: () -> Unit, onConfirm: (Long) 
                 listOf(0, 1, 2, 5).forEach { y ->
                     Row(Modifier.fillMaxWidth().clickable { choice = y }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(choice == y, { choice = y })
-                        Text(if (y == 0) str(Res.string.detail_never_expires) else str(Res.string.expiry_years_from_now, y, app.platform.formatDate(app.platform.plusYears(now, y))))
+                        Text(if (y == 0) str(Res.string.detail_never_expires) else str(Res.string.expiry_years_from_now, expiryOptions.first { it.second == y * 365L * 86400 }.first, app.platform.formatDate(app.platform.plusYears(now, y))))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -634,7 +634,7 @@ private fun SubkeyRow(s: SubkeyInfo, primary: Boolean) {
             Text(s.algorithm, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (primary) SmallBadge(str(Res.string.subkey_primary))
-                if (s.canCertify) SmallBadge(str(Res.string.slot_auth))
+                if (s.canCertify) SmallBadge(str(Res.string.badge_certify))
                 if (s.canSign) SmallBadge(str(Res.string.action_sign))
                 if (s.canEncrypt) SmallBadge(str(Res.string.action_encrypt))
                 if (s.canAuth) SmallBadge(str(Res.string.subkey_auth))
@@ -765,7 +765,7 @@ fun CreateKeyScreen(nav: NavController) {
             ListItem(
                 modifier = Modifier.padding(top = 12.dp).clickable { advanced = !advanced },
                 headlineContent = { Text(str(Res.string.create_advanced)) },
-                supportingContent = { Text(str(Res.string.create_advanced_summary, algoOptions.first { it.id == algo }.title.substringBefore('（'), expiryOptions.first { it.second == expiry }.first)) },
+                supportingContent = { Text(str(Res.string.create_advanced_summary, algoOptions.first { it.id == algo }.title.substringBefore('（').substringBefore(" ("), expiryOptions.first { it.second == expiry }.first)) },
                 trailingContent = { Icon(if (advanced) AppIcons.ExpandLess else AppIcons.ExpandMore, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
