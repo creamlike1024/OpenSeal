@@ -44,6 +44,9 @@ import org.openseal.app.LocalApp
 /** A third-party component shipped in the app, its home page, and its license text in files/licenses. */
 private class Component(val name: String, val holder: String, val license: String, val file: String, val url: String)
 
+/** The app's own license (LICENSE at the top of the repository). */
+private val appLicense = Component("OpenSeal", "creamlike1024", "GPL-3.0-or-later", "gpl-3.0.txt", SOURCE_URL)
+
 /** Where the app's source is published. */
 const val SOURCE_URL = "https://github.com/creamlike1024/OpenSeal"
 
@@ -100,10 +103,6 @@ fun AboutScreen(nav: NavController) {
             }
 
             SectionTitle(str(Res.string.about_source))
-            Text(
-                str(Res.string.about_source_text),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             ListItem(
                 leadingContent = { Icon(AppIcons.OpenInNew, null) },
                 headlineContent = { Text(str(Res.string.about_source_link)) },
@@ -111,12 +110,15 @@ fun AboutScreen(nav: NavController) {
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable { open(SOURCE_URL) },
             )
+            ListItem(
+                leadingContent = { Icon(AppIcons.Description, null) },
+                headlineContent = { Text(str(Res.string.about_app_license)) },
+                supportingContent = { Text(appLicense.license) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { shown = appLicense },
+            )
 
             SectionTitle(str(Res.string.about_licenses))
-            Text(
-                str(Res.string.about_licenses_intro),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             components.forEach { c ->
                 ListItem(
                     headlineContent = { Text(c.name) },
