@@ -1,0 +1,1 @@
+OpenPGP encryption and signatures, with smart cards and the OpenPGP API

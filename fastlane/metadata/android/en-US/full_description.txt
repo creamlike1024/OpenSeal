@@ -1,0 +1,29 @@
+OpenSeal is an OpenPGP app: encrypt, decrypt, sign and verify files and text on your phone, and manage your keys and your contacts' keys.
+
+<b>Encryption and signatures</b>
+<ul>
+<li>Encrypt to one or more recipients, and with a password too</li>
+<li>Decrypt files or pasted text, checking the signature inside</li>
+<li>Cleartext, detached and inline signatures</li>
+<li>Verify signatures, with the reason when one is not valid</li>
+<li>Open File recognises encrypted messages, signatures and keys</li>
+</ul>
+
+<b>Keys</b>
+<ul>
+<li>Create Curve25519, RSA or OpenPGP v6 keys</li>
+<li>Change the expiry and passphrase; add, make primary or revoke user IDs</li>
+<li>Make revocation certificates and revoke keys</li>
+<li>Import, export and back up keys</li>
+<li>Find public keys online by email (Web Key Directory, keys.openpgp.org) or fingerprint</li>
+</ul>
+
+<b>Smart cards</b>
+Sign and decrypt with OpenPGP smart cards (such as a YubiKey) over USB or NFC, and move keys to a card.
+
+<b>For other apps</b>
+OpenSeal implements the OpenPGP API: apps that support it, such as mail clients and password managers, can encrypt, decrypt and sign through OpenSeal. Each app is asked about before its first use, and can be revoked at any time.
+
+Works with GnuPG and other OpenPGP software. It goes online only when you look up or update a public key.
+
+The interface is in Chinese for now; translations are welcome.

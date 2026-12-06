@@ -1,0 +1,1 @@
+OpenPGP 加密、解密、签名和验证，支持智能卡与 OpenPGP API
