@@ -17,6 +17,13 @@ if [ ! -d "$ANDROID_NDK_HOME" ]; then
 	echo "NDK $NDK_VERSION not found at $ANDROID_NDK_HOME (sdkmanager \"ndk;$NDK_VERSION\")" >&2
 	exit 1
 fi
+# An ANDROID_NDK_HOME set beforehand (CI images set one) must be the pinned
+# NDK: another linker lays the library out differently.
+NDK_FOUND=$(sed -n 's/^Pkg.Revision *= *//p' "$ANDROID_NDK_HOME/source.properties" | tr -d '\r ')
+if [ "$NDK_FOUND" != "$NDK_VERSION" ]; then
+	echo "ANDROID_NDK_HOME is NDK $NDK_FOUND, not the pinned $NDK_VERSION: unset it or point it at ndk/$NDK_VERSION" >&2
+	exit 1
+fi
 export ANDROID_HOME ANDROID_NDK_HOME
 
 # gomobile records the core's directory in the library: build from a fixed
