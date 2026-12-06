@@ -2,13 +2,13 @@
 
 [English](README.md)
 
-OpenSeal 是一个 Android 上的 OpenPGP 应用：加密、解密、签名和验证文件与文本，管理自己和联系人的密钥，通过 USB 或 NFC 使用 OpenPGP 智能卡，并通过 OpenPGP API 为其他应用提供加解密服务。
+OpenSeal 是一个 Android 上的 OpenPGP 应用（界面支持中文和英文）：加密、解密、签名和验证文件与文本，管理自己和联系人的密钥，通过 USB 或 NFC 使用 OpenPGP 智能卡，并通过 OpenPGP API 为其他应用提供加解密服务。
 
 <p>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="工具">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="180" alt="密钥详情">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="180" alt="加密">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="验证">
+<img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png" width="180" alt="工具">
+<img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png" width="180" alt="密钥详情">
+<img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/3.png" width="180" alt="加密">
+<img src="fastlane/metadata/android/zh-CN/images/phoneScreenshots/4.png" width="180" alt="验证">
 </p>
 
 ## 功能
@@ -94,7 +94,7 @@ go work init ./core ./third_party/go-ccid ./third_party/go-crypto
 
 ## 翻译
 
-界面文字都在 [`android/app/src/commonMain/composeResources/values/strings.xml`](android/app/src/commonMain/composeResources/values/strings.xml)。复制到 `values-<语言>/strings.xml`（例如 `values-en`），翻译各条内容，保留 `%1$s` 这样的占位符。
+界面文字在 [`android/app/src/commonMain/composeResources/values/strings.xml`](android/app/src/commonMain/composeResources/values/strings.xml)（英文，默认语言）和 `values-zh/strings.xml`（中文）。要添加新语言，把英文文件复制到 `values-<语言>/strings.xml`（例如 `values-de`），翻译各条内容，保留 `%1$s` 这样的占位符。该语言的商店介绍和截图放在 `fastlane/metadata/android/<语言代码>/`。
 
 ## 许可证
 

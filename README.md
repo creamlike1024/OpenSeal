@@ -4,7 +4,7 @@
 
 OpenSeal is an OpenPGP app for Android: encrypt, decrypt, sign and verify files and text, manage your keys and your contacts' keys, use OpenPGP smart cards over USB or NFC, and let other apps use OpenPGP through the OpenPGP API.
 
-The interface is in Chinese for now; translations are welcome (see [Translating](#translating)).
+The interface is in English and Chinese; translations are welcome (see [Translating](#translating)).
 
 <p>
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="Tools">
@@ -96,7 +96,7 @@ go work init ./core ./third_party/go-ccid ./third_party/go-crypto
 
 ## Translating
 
-All interface text is in [`android/app/src/commonMain/composeResources/values/strings.xml`](android/app/src/commonMain/composeResources/values/strings.xml). Copy it to `values-<language>/strings.xml` (for example `values-en`) and translate the values, keeping placeholders such as `%1$s`.
+The interface text is in [`android/app/src/commonMain/composeResources/values/strings.xml`](android/app/src/commonMain/composeResources/values/strings.xml) (English, the default) and `values-zh/strings.xml` (Chinese). To add a language, copy the English file to `values-<language>/strings.xml` (for example `values-de`) and translate the values, keeping placeholders such as `%1$s`. Store descriptions and screenshots for a language go in `fastlane/metadata/android/<locale>/`.
 
 ## License
 

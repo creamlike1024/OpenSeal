@@ -26,4 +26,4 @@ OpenSeal implements the OpenPGP API: apps that support it, such as mail clients 
 
 Works with GnuPG and other OpenPGP software. It goes online only when you look up or update a public key.
 
-The interface is in Chinese for now; translations are welcome.
+The interface is in English and Chinese.
