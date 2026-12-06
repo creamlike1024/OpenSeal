@@ -40,6 +40,10 @@ kotlin {
 android {
     namespace = "org.openseal.app"
     compileSdk = 36
+    // Pinned: the Go core (scripts/build-core.sh) is built with the same NDK,
+    // and a reproducible build needs the same one.
+    ndkVersion = "30.0.16248370"
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "org.openseal.app"
@@ -77,6 +81,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // No dependency metadata block in the APK: it is encrypted for Google
+    // only, and F-Droid rejects what it cannot read.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     buildFeatures {
         aidl = true
     }
@@ -94,3 +105,22 @@ compose.resources {
     packageOfResClass = "org.openseal.app.res"
     generateResClass = always
 }
+
+// Compose resources list the generated accessor chunks (String0, String1...)
+// in the order the file system returns them, which differs between macOS
+// and Linux and so changes the compiled code. Sort those calls, so that a
+// build is the same on any host (reproducible builds).
+tasks.matching { it.name.endsWith("ResourceCollectorsForAndroidMain") || it.name.endsWith("ResourceCollectorsForCommonMain") }
+    .configureEach {
+        doLast {
+            outputs.files.asFileTree.matching { include("**/*.kt") }.forEach { f ->
+                val out = mutableListOf<String>()
+                val run = mutableListOf<String>()
+                val call = Regex("""^\s*_collect\w+\(map\)$""")
+                fun flush() { out += run.sorted(); run.clear() }
+                f.readLines().forEach { line -> if (call.matches(line)) run += line else { flush(); out += line } }
+                flush()
+                f.writeText(out.joinToString("\n", postfix = "\n"))
+            }
+        }
+    }

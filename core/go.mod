@@ -2,12 +2,10 @@ module github.com/creamlike1024/openseal/core
 
 go 1.27.4
 
-replace github.com/creamlike1024/go-ccid => ../third_party/go-ccid
-
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/ProtonMail/gopenpgp/v3 v3.5.2
-	github.com/creamlike1024/go-ccid v0.0.0-00010101000000-000000000000
+	github.com/creamlike1024/go-ccid v0.2.0
 	golang.org/x/mobile v0.0.0-20261117202452-47699113848a
 )
 
@@ -21,4 +19,4 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 )
 
-replace github.com/ProtonMail/go-crypto => ../third_party/go-crypto
+replace github.com/ProtonMail/go-crypto => github.com/creamlike1024/go-crypto v0.0.0-20261128102703-93801276859b

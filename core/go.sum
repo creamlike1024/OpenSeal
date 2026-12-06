@@ -2,6 +2,10 @@ github.com/ProtonMail/gopenpgp/v3 v3.5.2 h1:XZ+sUVQbwFuXKW/dMyjvg8l3soRx/+HQ1XEz
 github.com/ProtonMail/gopenpgp/v3 v3.5.2/go.mod h1:Gpizid9smAjmgABRCyu/MlQD1GMSmDLKDOlIQUFSOP4=
 github.com/cloudflare/circl v1.6.3 h1:9GPOhQGF9MCYUeXyMYlqTR6a5gTrgR/fBLXvUgtVcg8=
 github.com/cloudflare/circl v1.6.3/go.mod h1:2eXP6Qfat4O/Yhh8BznvKnJ+uzEoTQ6jVKJRn81BiS4=
+github.com/creamlike1024/go-ccid v0.2.0 h1:00IcdHiHozyTWIMT2yIlLOCkAB11WZkCFSNrwJ3NfjY=
+github.com/creamlike1024/go-ccid v0.2.0/go.mod h1:XBNYYcQH+RBqUYjHY2p+sEURX/bmsQczeJau78Zi1Gg=
+github.com/creamlike1024/go-crypto v0.0.0-20261128102703-93801276859b h1:R7a43TgEUH6SU++DSTCegeN8fKmG2VfdlOeTM5SESBw=
+github.com/creamlike1024/go-crypto v0.0.0-20261128102703-93801276859b/go.mod h1:/RaSu30DaKO4RY+XdV/ACcCcZkGr7AhUIduq5sjzzCo=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
