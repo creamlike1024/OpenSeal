@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - name: Test the Go core
+        working-directory: core
+        run: go test ./...
+
+      - name: Build the Go core
+        run: ./scripts/build-core.sh
+
+      - name: Build the app (unsigned release and debug)
+        working-directory: android
+        run: ./gradlew :app:assembleRelease :app:assembleDebug :apitest:assembleDebug
+
+      - name: Checksums
+        run: sha256sum android/app/libs/seal.aar android/app/build/outputs/apk/release/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

@@ -1,0 +1,23 @@
+name: Set up the build
+description: Go (core/go.mod), JDK 21 and the Android SDK packages the build pins.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: core/go.mod
+        cache-dependency-path: core/go.sum
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: gradle/actions/setup-gradle@v6
+    - name: Android SDK packages
+      shell: bash
+      run: |
+        ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+        bt=$(sed -n 's/^ *buildToolsVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+        sdk=$(sed -n 's/^ *compileSdk = \([0-9]*\)/\1/p' android/app/build.gradle.kts)
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" "build-tools;$bt" "platforms;android-$sdk" > /dev/null
+        echo "BUILD_TOOLS=$ANDROID_HOME/build-tools/$bt" >> "$GITHUB_ENV"

@@ -1,0 +1,90 @@
+name: Release
+
+# A tag vX.Y.Z builds the APK signed with the release key and publishes it
+# as OpenSeal-X.Y.Z.apk in a GitHub release (F-Droid's Binaries: URL).
+# Run by hand, it builds and signs the current commit without publishing,
+# to check the signing secrets.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GOTOOLCHAIN: local
+  # SHA-256 of the release signing certificate (public; also in F-Droid's
+  # AllowedAPKSigningKeys). A build signed with another key is not published.
+  CERT_SHA256: b9c6de2ce3d4aee9151e4a278dd40c1714f694622481e6795c415d1d924ceb67
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - name: Version
+        id: version
+        run: |
+          name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$name" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match versionName $name"
+            exit 1
+          fi
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::secret KEYSTORE_BASE64 is not set"; exit 1; fi
+          ks="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          umask 077
+          {
+            echo "storeFile=$ks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          } > android/keystore.properties
+
+      - name: Build the Go core
+        run: ./scripts/build-core.sh
+
+      - name: Build the signed APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease
+
+      - name: Check the signature
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | tee certs.txt
+          grep -q "certificate SHA-256 digest: $CERT_SHA256" certs.txt \
+            || { echo "::error::the APK is not signed with the release key"; exit 1; }
+          out="OpenSeal-${{ steps.version.outputs.name }}.apk"
+          mv "$apk" "$out"
+          sha256sum "$out" > "$out.sha256"
+          cat "$out.sha256" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" android/keystore.properties
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenSeal-${{ steps.version.outputs.name }}
+          path: OpenSeal-*.apk*
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" OpenSeal-*.apk OpenSeal-*.apk.sha256 \
+            --title "OpenSeal ${{ steps.version.outputs.name }}" --verify-tag \
+            --notes-file fastlane/metadata/android/en-US/changelogs/$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' android/app/build.gradle.kts).txt
