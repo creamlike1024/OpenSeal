@@ -18,6 +18,7 @@ runs:
         ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
         bt=$(sed -n 's/^ *buildToolsVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
         sdk=$(sed -n 's/^ *compileSdk = \([0-9]*\)/\1/p' android/app/build.gradle.kts)
-        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+        # yes ends with a broken pipe once sdkmanager has read enough: not a failure.
+        (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
         "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" "build-tools;$bt" "platforms;android-$sdk" > /dev/null
         echo "BUILD_TOOLS=$ANDROID_HOME/build-tools/$bt" >> "$GITHUB_ENV"
