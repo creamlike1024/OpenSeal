@@ -34,7 +34,7 @@ OpenSeal 是一个 Android 上的 OpenPGP 应用（界面支持中文和英文�
 b9c6de2ce3d4aee9151e4a278dd40c1714f694622481e6795c415d1d924ceb67
 ```
 
-可以用 Android SDK build-tools 里的 `apksigner verify --print-certs OpenSeal-X.Y.Z.apk` 核对下载的 APK。
+每个版本按架构提供安装包：`OpenSeal-X.Y.Z-arm64-v8a.apk`（几乎所有手机都用这个）和 `OpenSeal-X.Y.Z-x86_64.apk`，另有同时包含两者的通用版 `OpenSeal-X.Y.Z.apk`；`SHA256SUMS` 列出了它们的校验值。可以用 Android SDK build-tools 里的 `apksigner verify --print-certs OpenSeal-X.Y.Z-arm64-v8a.apk` 核对下载的 APK。
 
 ## 编译
 
@@ -66,12 +66,16 @@ release 版可以复现：同一个提交，无论在 macOS 还是 Linux、放�
 你可以自己验证：从同一个标签编译未签名的 APK，再用 [apksigcopier](https://github.com/obfusk/apksigcopier) 和发布的 APK 对比：
 
 ```sh
-apksigcopier compare OpenSeal-X.Y.Z.apk --unsigned android/app/build/outputs/apk/release/app-release-unsigned.apk
+./scripts/build-core.sh
+(cd android && ./gradlew :app:assembleRelease -Pabi=arm64-v8a)
+apksigcopier compare OpenSeal-X.Y.Z-arm64-v8a.apk --unsigned android/app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
 ```
 
 ### 发布
 
-推送和 `versionName` 一致的标签 `vX.Y.Z` 后，GitHub Actions 会编译 APK、用发布密钥签名，并以 `OpenSeal-X.Y.Z.apk` 发布，更新说明取自 `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`。
+推送和 `versionName` 一致的标签 `vX.Y.Z` 后，GitHub Actions 会编译各个 APK、用发布密钥签名并发布，更新说明取自 `fastlane/metadata/android/en-US/changelogs/`。
+
+每个 APK 的版本号是 `build.gradle.kts` 里的 `versionCode` × 10，再加上代表架构的一位数字：通用版 0、arm64-v8a 2、x86_64 4。发布时需要准备 arm64-v8a 和 x86_64 两个版本号对应的 `changelogs/<版本号>.txt`（0.1.1 是 `22.txt` 和 `24.txt`）。
 
 ## 目录结构
 

@@ -1,0 +1,2 @@
+One APK per architecture (arm64-v8a, x86_64), so downloads are about half the size.
+The app no longer offers to install on 32-bit ARM and x86 devices, where it could not run.

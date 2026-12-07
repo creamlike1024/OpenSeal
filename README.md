@@ -36,7 +36,7 @@ The release signing certificate's SHA-256 fingerprint is:
 b9c6de2ce3d4aee9151e4a278dd40c1714f694622481e6795c415d1d924ceb67
 ```
 
-You can check a downloaded APK with `apksigner verify --print-certs OpenSeal-X.Y.Z.apk` (from the Android SDK build-tools).
+Each release has an APK per architecture, `OpenSeal-X.Y.Z-arm64-v8a.apk` (almost all phones) and `OpenSeal-X.Y.Z-x86_64.apk`, and a universal `OpenSeal-X.Y.Z.apk` with both; `SHA256SUMS` lists their checksums. You can check a downloaded APK with `apksigner verify --print-certs OpenSeal-X.Y.Z-arm64-v8a.apk` (from the Android SDK build-tools).
 
 ## Building
 
@@ -68,12 +68,16 @@ Release builds are reproducible: the same commit gives the same APK, byte for by
 To check a release yourself, build the same tag unsigned and compare it with the published APK using [apksigcopier](https://github.com/obfusk/apksigcopier):
 
 ```sh
-apksigcopier compare OpenSeal-X.Y.Z.apk --unsigned android/app/build/outputs/apk/release/app-release-unsigned.apk
+./scripts/build-core.sh
+(cd android && ./gradlew :app:assembleRelease -Pabi=arm64-v8a)
+apksigcopier compare OpenSeal-X.Y.Z-arm64-v8a.apk --unsigned android/app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
 ```
 
 ### Releases
 
-Pushing a tag `vX.Y.Z` that matches `versionName` makes GitHub Actions build the APK, sign it with the release key and publish it as `OpenSeal-X.Y.Z.apk`, with the changelog from `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+Pushing a tag `vX.Y.Z` that matches `versionName` makes GitHub Actions build the APKs, sign them with the release key and publish them, with the changelog from `fastlane/metadata/android/en-US/changelogs/`.
+
+Each APK's version code is 10 × `versionCode` (in `build.gradle.kts`) plus a digit for its ABI: 0 universal, 2 arm64-v8a, 4 x86_64. A release needs `changelogs/<code>.txt` for the arm64-v8a and x86_64 codes (for 0.1.1, `22.txt` and `24.txt`).
 
 ## Project layout
 

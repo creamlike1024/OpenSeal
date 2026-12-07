@@ -1,7 +1,8 @@
 name: Release
 
-# A tag vX.Y.Z builds the APK signed with the release key and publishes it
-# as OpenSeal-X.Y.Z.apk in a GitHub release (F-Droid's Binaries: URL).
+# A tag vX.Y.Z builds the APKs signed with the release key and publishes
+# them in a GitHub release: OpenSeal-X.Y.Z-<abi>.apk per ABI (what F-Droid
+# checks its builds against) and the universal OpenSeal-X.Y.Z.apk.
 # Run by hand, it builds and signs the current commit without publishing,
 # to check the signing secrets.
 on:
@@ -56,20 +57,24 @@ jobs:
       - name: Build the Go core
         run: ./scripts/build-core.sh
 
-      - name: Build the signed APK
+      - name: Build the signed APKs
         working-directory: android
         run: ./gradlew :app:assembleRelease
 
-      - name: Check the signature
+      - name: Check the signatures
         run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | tee certs.txt
-          grep -q "certificate SHA-256 digest: $CERT_SHA256" certs.txt \
-            || { echo "::error::the APK is not signed with the release key"; exit 1; }
-          out="OpenSeal-${{ steps.version.outputs.name }}.apk"
-          mv "$apk" "$out"
-          sha256sum "$out" > "$out.sha256"
-          cat "$out.sha256" >> "$GITHUB_STEP_SUMMARY"
+          v=${{ steps.version.outputs.name }}
+          dir=android/app/build/outputs/apk/release
+          for abi in universal arm64-v8a x86_64; do
+            apk=$dir/app-$abi-release.apk
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" > certs.txt
+            grep -q "certificate SHA-256 digest: $CERT_SHA256" certs.txt \
+              || { echo "::error::$apk is not signed with the release key"; exit 1; }
+            if [ $abi = universal ]; then out=OpenSeal-$v.apk; else out=OpenSeal-$v-$abi.apk; fi
+            mv "$apk" "$out"
+          done
+          sha256sum OpenSeal-*.apk > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the signing key
         if: always()
@@ -78,13 +83,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: OpenSeal-${{ steps.version.outputs.name }}
-          path: OpenSeal-*.apk*
+          path: |
+            OpenSeal-*.apk
+            SHA256SUMS
 
       - name: Publish the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" OpenSeal-*.apk OpenSeal-*.apk.sha256 \
+          gh release create "$GITHUB_REF_NAME" OpenSeal-*.apk SHA256SUMS \
             --title "OpenSeal ${{ steps.version.outputs.name }}" --verify-tag \
-            --notes-file fastlane/metadata/android/en-US/changelogs/$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' android/app/build.gradle.kts).txt
+            --notes-file fastlane/metadata/android/en-US/changelogs/$(( $(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' android/app/build.gradle.kts) * 10 + 2 )).txt

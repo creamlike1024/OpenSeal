@@ -1,3 +1,4 @@
+import com.android.build.api.variant.FilterConfiguration
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -49,8 +50,22 @@ android {
         applicationId = "org.openseal.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // The base version code: each APK's is 10 × this + its ABI's digit
+        // (abiCodes below), so every ABI has its own and they never collide.
+        versionCode = 2
+        versionName = "0.1.1"
+    }
+
+    // One APK per ABI, plus a universal one (digit 0) for GitHub releases.
+    // -Pabi=arm64-v8a builds only that ABI's APK, as F-Droid does.
+    val onlyAbi = (project.findProperty("abi") as String?)?.takeIf { it.isNotBlank() }
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            if (onlyAbi != null) include(onlyAbi) else include(*abiCodes.keys.toTypedArray())
+            isUniversalApk = onlyAbi == null
+        }
     }
 
     // Release signing from android/keystore.properties (not in git):
@@ -96,7 +111,26 @@ android {
     sourceSets["main"].java.srcDir("src/androidMain/java")
 
     packaging {
-        jniLibs { useLegacyPackaging = false }
+        jniLibs {
+            useLegacyPackaging = false
+            // The Go core exists only for the ABIs in abiCodes. Libraries
+            // other dependencies ship for more would make the APK claim
+            // devices it cannot run on.
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**")
+        }
+    }
+}
+
+// The digit each ABI adds to the version code. Never change one: an APK
+// must keep updating to the same ABI's next one.
+val abiCodes get() = mapOf("arm64-v8a" to 2, "x86_64" to 4)
+
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            output.versionCode.set(android.defaultConfig.versionCode!! * 10 + (abi?.let { abiCodes.getValue(it) } ?: 0))
+        }
     }
 }
 
